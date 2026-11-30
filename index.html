@@ -1045,7 +1045,16 @@ function syncAuthedUserFromUsers(){
     sb.auth.signOut();
   }
 }
-async function refreshTasks(){ const { data } = await sb.from('tasks').select('*'); TASKS = (data||[]).map(r=>({ id:r.id, ...fromRow('tasks', r) })); }
+// Luôn sắp xếp theo created_at mới nhất trước khi fetch: Supabase/PostgREST có
+// trần "Max Rows" (mặc định 1000) cho mỗi lần gọi API — nếu tổng số task vượt
+// mốc này (đã từng xảy ra thực tế khi DB đạt 1024 dòng, khiến 24 task mới nhất
+// bị cắt mất âm thầm, không báo lỗi, chỉ ảnh hưởng role admin/manager vì RLS
+// cho role này xem toàn bộ bảng thay vì chỉ task của riêng mình), thì ORDER BY
+// này đảm bảo phần bị cắt (nếu có) luôn là các task CŨ nhất, ít quan trọng hơn,
+// thay vì cắt ngẫu nhiên theo thứ tự lưu trữ vật lý trong Postgres. Về lâu dài
+// vẫn nên tăng "Max Rows" trong Supabase Project Settings → API cho đủ dư so
+// với tổng số task thực tế, không nên chỉ dựa vào ORDER BY này.
+async function refreshTasks(){ const { data } = await sb.from('tasks').select('*').order('created_at', { ascending:false }); TASKS = (data||[]).map(r=>({ id:r.id, ...fromRow('tasks', r) })); }
 async function refreshSchedule(){ const { data } = await sb.from('schedule').select('*'); const next={}; (data||[]).forEach(r=>{ next[r.user_id] = r.days||{}; }); SCHEDULE = next; }
 async function refreshLeave(){ const { data } = await sb.from('leave_requests').select('*'); LEAVE_REQUESTS = (data||[]).map(r=>({ id:r.id, ...fromRow('leaveRequests', r) })); }
 async function refreshNotifications(){
@@ -1444,7 +1453,9 @@ function applyCommonFilters(list, u){
 }
 // "Tuần hiện tại" (or whichever week is being browsed): tasks whose week_id
 // matches the viewed week — this is the week the task was GIAO VIỆC in,
-// fixed forever, never auto-migrates.
+// fixed forever, never auto-migrates. Việc gán đúng weekId là trách nhiệm của
+// lúc TẠO task (xem newTaskForm/submitBulkTask) — hàm này chỉ lọc theo đúng
+// field đó, không suy luận/đoán thêm theo ngày duyệt hay bất cứ mốc nào khác.
 function currentWeekTasks(u, weekMonday){
   const weekId = isoWeekId(weekMonday);
   return applyCommonFilters(TASKS.filter(t=>t.weekId===weekId), u).sort((a,b)=>(b.createdAt||'').localeCompare(a.createdAt||''));
@@ -2912,6 +2923,11 @@ function attachHandlers(){
       assignee, assignedBy: state.authedUser.id,
       deadline: document.getElementById('ntDeadline').value,
       createdAt: todayISO(), status:'assigned', fileLink:'',
+      // Gắn cứng "tuần làm việc" = tuần thực tế lúc tạo task (đúng rule: giao
+      // việc tuần nào thì ghi nhận tuần đó, không đổi theo bất cứ mốc nào sau
+      // này) — trước đây bị thiếu dòng này nên task mới tạo không khớp tuần
+      // nào cả, "biến mất" khỏi cả Tuần hiện tại lẫn Tồn đọng.
+      weekId: isoWeekId(currentWeekMonday()),
       desc: document.getElementById('ntDesc').value || '(không có mô tả thêm)',
       history:[{t:todayDMY(), text: assignee===state.authedUser.id ? 'Tự tạo task cho bản thân' : `Giao việc cho ${byId(assignee).name}`}],
       comments:[],
@@ -3596,6 +3612,7 @@ function attachHandlers(){
           assignee: r.assignee, assignedBy: state.authedUser.id,
           deadline: r.deadline,
           createdAt: todayISO(), status:'assigned', fileLink:'',
+          weekId: isoWeekId(currentWeekMonday()), // xem ghi chú ở newTaskForm phía trên
           desc: r.desc.trim() || '(không có mô tả thêm)',
           history:[{t:todayDMY(), text: r.assignee===state.authedUser.id ? 'Tự tạo task cho bản thân' : `Giao việc cho ${byId(r.assignee).name}`}],
           comments:[],
