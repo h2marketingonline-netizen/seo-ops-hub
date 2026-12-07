@@ -231,7 +231,7 @@ function renderFilterBar(){
         </select>
       </div>
     </div>
-    <div class="hint">Đổi "Kỳ xem" sẽ cập nhật toàn bộ báo cáo bên dưới theo đúng kỳ đó — kể cả danh sách bài, ranking, KW follow chi tiết. Kỳ nào BAI_DANG chưa có bài nào xuất bản trong khoảng ngày của kỳ đó, báo cáo sẽ ghi rõ thay vì hiện số sai.</div>
+    <div class="hint">Đổi "Kỳ xem" sẽ cập nhật toàn bộ báo cáo bên dưới theo đúng kỳ đó — kể cả danh sách bài, ranking, KW follow chi tiết.</div>
   </div>`;
 }
 
