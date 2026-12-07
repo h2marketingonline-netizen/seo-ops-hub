@@ -1,6 +1,6 @@
 # Cấu trúc dữ liệu (15 tab)
 
-Phiên bản 1.12. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, không sửa tay (tab bị khóa ở chế độ cảnh báo).
+Phiên bản 2.0. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, không sửa tay (tab bị khóa ở chế độ cảnh báo).
 
 ## Tổng quan
 
@@ -11,7 +11,7 @@ Phiên bản 1.12. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, k
 | Dán đè mỗi kỳ | `RAW_GSC`, `RAW_LEADS`, `RAW_GROSS`, `RAW_ONLINE`, `RAW_AHREFS`, `RAW_SPIN` | Người dùng | Xám |
 | Lịch sử | `BAI_DANG`, `LS_BAI`, `LS_KW`, `LS_TONG`, `LOG` | Script | Xanh lá |
 
-Tab `KW_FOLLOW` (bảng theo dõi tay cũ) không thuộc hệ thống, script chỉ đọc 1 lần khi thiết lập để chuyển danh sách KW sang `KW_FOLLOW_LIST`.
+Tab khác trong file (ví dụ `KW_FOLLOW` cũ) không thuộc hệ thống, script không đọc.
 
 ---
 
@@ -28,14 +28,13 @@ Script đọc theo **nhãn cột A**, không theo số dòng.
 | ID file plan | ID Google Sheet plan | Người dùng |
 | Tên tab plan | `PLAN CONTENT` | Người dùng |
 | Dòng tiêu đề tab plan | `8` | Người dùng |
-| Trạng thái được tính | `Đã duyệt` | Không còn dùng từ 1.11 |
 | Ngưỡng traffic cảnh báo "0 lead" | `500` | Người dùng |
 | Ngưỡng đổi hạng (bậc) | `5` | Người dùng |
 | Thư mục tin tức | `/tin-tuc/` | Người dùng |
 | Traffic toàn website (nhập tay, nếu có) | Trống = cộng RAW_GSC | Người dùng |
 | Traffic trang tin tức (nhập tay, nếu có) | Trống = cộng RAW_GSC | Người dùng |
 | Ngày export Ahrefs được trễ tối đa (ngày) | `3` | Người dùng |
-| Ngày export Ahrefs | Ngày — **bắt buộc mỗi kỳ**, tự xóa sau khi chạy | Người dùng |
+| Ngày export Ahrefs | Ngày export file đang dán; để trống + RAW_AHREFS trống = bỏ qua. Tự xóa sau khi chạy | Người dùng |
 
 ## KW_FOLLOW_LIST
 
@@ -65,7 +64,7 @@ Script đọc theo **nhãn cột A**, không theo số dòng.
 | 2 | Khóa bài | `tin-tuc#<ID>` hoặc URL chuẩn hóa |
 | 3 | URL | URL xuất bản |
 | 4 | Tên bài (Keywords) | Cột Keywords của plan |
-| 5–10 | Type, Pillar, Nhóm, Goal, PIC, Nhân sự order | Từ plan |
+| 5–10 | Type, Pillar, Nhóm, Goal, PIC, Người giao | Từ plan |
 | 11 | Ngày xuất bản | yyyy-MM-dd |
 | 12 | Dòng plan | Số dòng trong tab PLAN CONTENT |
 | 13 | Kỳ tính | Mã kỳ của các cột 14–22 |
@@ -119,10 +118,16 @@ Loại kỳ · Mã kỳ · Từ ngày · Đến ngày · Từ khóa · Volume ·
 | BÀI ĐĂNG | Số bài đăng trong kỳ, — New, — Audit, Traffic / Leads / Gross / Đơn của bài đăng trong kỳ |
 | KW FOLLOW (Spin) | Số KW follow, KW Top 3, KW Top 10, Sai URL, Ngoài Top 100, Chưa check trong kỳ |
 
+Ô **cam** = kỳ đó chưa có GSC (Traffic) hoặc Ahrefs (KW Top). Rê chuột xem ghi chú cách bổ sung.
+
 ## LOG
 
-Thời gian · Loại kỳ · Mã kỳ · Hành động · Chi tiết — chỉ ghi thêm, không xóa.
+Thời gian · Loại kỳ · Mã kỳ · Hành động · Chi tiết — chỉ ghi thêm, không xóa. Ghi: kết quả mỗi lần chạy, số cảnh báo, nguồn bị bỏ qua, dòng plan có ngày không đọc được, cột plan bị thiếu, bài trong kỳ chưa có số liệu, link file RAW gốc, lỗi.
 
 ## File lưu trữ trên Drive
 
-Thư mục `RAW ARCHIVE - Báo cáo SEO` (cạnh file data). Mỗi kỳ 1 file `RAW <mã kỳ> — <nhãn kỳ>` gồm tab `INFO` (kỳ, ngày lưu, khoảng ngày GSC, ngày export Ahrefs, nhật ký cập nhật lẻ) + bản sao 6 tab RAW.
+Thư mục `RAW ARCHIVE - Báo cáo SEO` (cạnh file data). Mỗi kỳ 1 file `RAW <mã kỳ> — <nhãn kỳ>` (ví dụ `RAW W2026-11-29 — Tuần 29/11/2026 → 05/12/2026`):
+
+- Tab `INFO`: Loại kỳ, Mã kỳ, Từ ngày, Đến ngày, Lưu lúc, File data, Khoảng ngày GSC, Ngày export Ahrefs, Ghi chú, Cập nhật lẻ gần nhất. Cập nhật lẻ GSC / Ahrefs cập nhật luôn 2 dòng ngày.
+- Bản sao 6 tab RAW. Cập nhật lẻ chỉ thay tab vừa cập nhật.
+- **♻️ / 🔁 Chạy lại** đọc lại các file này. Không đổi tên file, không xóa file của kỳ còn cần.

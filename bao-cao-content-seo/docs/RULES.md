@@ -1,129 +1,121 @@
 # Quy tắc tính
 
-Mọi quy tắc script đang áp dụng (phiên bản 1.12). Đổi quy tắc thì sửa cả file này.
+Mọi quy tắc script đang áp dụng (phiên bản 2.0.2). Đổi quy tắc thì sửa cả file này.
 
 ## 1. Kỳ báo cáo
 
-| Loại kỳ | Khoảng ngày | Mã kỳ | Ví dụ |
-|---|---|---|---|
-| Tuần | Chủ nhật → Thứ bảy | `W` + ngày CN | `W2026-11-22` = 22/11 → 28/11/2026 |
-| Tháng | 01 → ngày cuối tháng | `M` + năm-tháng | `M2026-11` = 01/11 → 30/11/2026 |
+- **Tuần** = Chủ nhật → Thứ Bảy. Mã `W<ngày CN>`, ví dụ `W2026-11-29`.
+- **Tháng** = ngày 01 → ngày cuối tháng. Mã `M<yyyy-MM>`, ví dụ `M2026-11`.
+- **🔄 Cập nhật kỳ** tự nhận kỳ từ dòng bộ lọc của 3 file Power BI (`Date vào hoặc sau MM/DD/YYYY và trước MM/DD/YYYY`, ngày "trước" lùi 1 ngày):
+  - 3 file phải cùng khoảng ngày, nếu không → chặn.
+  - Đủ 7 ngày bắt đầu CN → Tuần. Từ ngày 01 tới cuối tháng → Tháng. Khác → chặn.
+- **🧩 Cập nhật lẻ** lấy kỳ theo `CONFIG` (Loại kỳ + Ngày bắt đầu), chỉ chạy với kỳ đã có.
+- **♻️ / 🔁 Chạy lại** lấy kỳ từ file Power BI trong bản lưu; phải khớp mã kỳ ở tên file lưu.
 
-**Tự nhận kỳ (🔄 Cập nhật kỳ):** đọc dòng `Date vào hoặc sau MM/DD/YYYY và trước MM/DD/YYYY` trong 3 file Power BI (Power BI ghi tháng/ngày/năm; ngày "trước" không tính).
+## 2. Kiểm tra từng nguồn
 
-- 3 file phải cùng khoảng ngày, nếu không → chặn.
-- Đủ 7 ngày bắt đầu Chủ nhật → Tuần. Từ ngày 01 tới ngày cuối tháng → Tháng. Khoảng khác → chặn.
-- Kỳ nhận được tự ghi vào `CONFIG` (Loại kỳ, Ngày bắt đầu).
+| Nguồn | Hợp lệ khi | Sai thì |
+|---|---|---|
+| Power BI (3 file) | Bộ lọc ngày khớp kỳ; "KPI Tổng Order" đúng tab (Leads 0, Gross 2, Đơn 3) | Chặn |
+| GSC | `RAW_GSC` I1:I2 đúng bằng kỳ | Chặn |
+| Ahrefs | Ngày export (CONFIG) trong kỳ hoặc trễ tối đa X ngày (mặc định 3) | Chặn |
+| Ahrefs ít hơn 15.000 KW | | Chỉ cảnh báo |
+| Spin | Không có lần check trong khung | Chỉ cảnh báo, KW ghi "Chưa check trong kỳ" |
 
-**Cập nhật lẻ** không có Power BI nên lấy kỳ theo `CONFIG` (Loại kỳ + Ngày bắt đầu) và chỉ chạy với kỳ đã có.
-
-## 2. Kiểm tra ngày từng nguồn (sai là chặn)
-
-| Nguồn | Cách kiểm tra |
-|---|---|
-| Power BI | Bộ lọc ngày trùng khớp kỳ; "KPI Tổng Order" đúng tab (Leads = 0, Gross = 2, Đơn = 3) |
-| GSC | `RAW_GSC` ô I1 (Từ ngày), I2 (Đến ngày) phải đúng bằng kỳ |
-| Ahrefs | `CONFIG` → Ngày export Ahrefs nằm trong kỳ, hoặc trễ tối đa X ngày sau kỳ (X = "Ngày export Ahrefs được trễ tối đa", mặc định 3) |
-| Spin | Không chặn. Không có lần check trong khung → KW ghi "Chưa check trong kỳ" |
-
-### Bỏ qua GSC / Ahrefs (từ 1.10)
+### Bỏ qua GSC / Ahrefs (chỉ ở 🔄 Cập nhật kỳ)
 
 | Tab RAW | Ô ngày | Kết quả |
 |---|---|---|
 | Có dữ liệu | Có, đúng kỳ | Chạy bình thường |
-| Có dữ liệu | Trống | **Chặn** (có thể là dữ liệu kỳ trước còn sót) |
+| Có dữ liệu | Trống | **Chặn** (có thể dữ liệu kỳ trước còn sót) |
 | Trống | Có | **Chặn** (nhập ngày nhưng quên dán) |
-| Trống | Trống | **Bỏ qua** nguồn đó, hỏi xác nhận rồi chạy tiếp |
+| Trống | Trống | **Bỏ qua** nguồn đó, hỏi xác nhận rồi chạy |
 
-- RAW_GSC chỉ xét cột A → F (cột H:I là ô ngày). Power BI và Spin không áp dụng quy tắc này.
-- Bỏ qua GSC: Traffic, Impressions (LS_BAI), Traffic kỳ (BAI_DANG), Traffic website / tin tức (LS_TONG) để trống; "Nguồn traffic" = `Chưa có GSC`; không xét cảnh báo "Traffic cao, 0 lead".
-- Bỏ qua Ahrefs: Top KW, Hạng, Ahrefs traffic, Số KW xếp hạng, KW Top 3/10/100 để trống; hạng bài = "Chưa có dữ liệu"; không tính Δ hạng, không gắn Rớt / Tăng hạng; kỳ đó không được dùng làm "Hạng trước Audit".
-- `TONG_HOP`: ô của chỉ số thuộc nguồn bị bỏ qua để trống, **tô cam** + ghi chú; ô tiêu đề kỳ cũng tô cam. % so kỳ trước để trống.
-- Bổ sung: đặt CONFIG đúng kỳ → dán file + nhập ngày → 🧩 Cập nhật lẻ → tick GSC / Ahrefs. Script tính lại cảnh báo, ô cam tự hết.
+- RAW_GSC chỉ xét cột A → F.
+- Bỏ qua GSC: Traffic / Impressions để trống, "Nguồn traffic" = `Chưa có GSC`, không xét cờ "Traffic cao, 0 lead".
+- Bỏ qua Ahrefs: Top KW, Hạng, Ahrefs traffic, Số KW, KW Top 3/10/100 để trống; hạng bài = "Chưa có dữ liệu"; không tính Δ, không gắn Rớt / Tăng hạng; kỳ đó không dùng làm "Hạng trước Audit".
+- `TONG_HOP`: ô của nguồn bị bỏ qua để trống, **tô cam** + ghi chú; ô tiêu đề kỳ cũng tô cam.
+- Bổ sung: CONFIG đúng kỳ → dán + nhập ngày → 🧩 Cập nhật lẻ → tick GSC / Ahrefs.
 
-Chạy xong, ô ngày GSC và Ngày export Ahrefs **tự xóa** để kỳ sau không dùng nhầm.
+Chạy xong, ô ngày GSC và Ngày export Ahrefs **tự xóa**.
 
-## 3. Bài đăng (nguồn: file plan, tab `PLAN CONTENT`)
+## 3. Bài đăng (file plan)
 
-- Dòng tiêu đề: dòng 8. Lấy bài khi **cột URL xuất bản có link** VÀ **cột Ngày xuất bản có ngày**. Không xét Trạng thái (từ 1.11).
-- Ô URL là chữ gắn link (hyperlink) → lấy link thật. URL dạng `/duong-dan` → tự thêm `https://fpt.vn`.
-- Ngày đọc được: ô kiểu ngày, `dd/MM/yyyy`, `yyyy-MM-dd`, `yyyy/MM/dd`, số ngày kiểu Sheets. Ô ngày trống → bỏ qua (coi như chưa đăng); ô có giá trị nhưng không đọc được → ghi LOG.
-- Bài tính vào kỳ khi Ngày xuất bản nằm trong Từ ngày → Đến ngày của kỳ.
-- Thiếu Ngày xuất bản → bỏ qua, ghi số dòng plan vào `LOG`.
-- Bài **đăng trong kỳ** = Ngày xuất bản nằm trong kỳ.
-- Mỗi kỳ, script ghi số cho **tất cả bài đã đăng tới cuối kỳ** (theo dõi lũy kế) vào `LS_BAI`.
+- File plan: ID ở `CONFIG`, tab `PLAN CONTENT`, tiêu đề ở dòng 8. Cột tìm theo **tên tiêu đề**, không theo vị trí.
+- **Lấy bài khi cột "URL xuất bản" có link VÀ cột "Ngày xuất bản" có ngày.** Không xét Trạng thái.
+- Ô URL là chữ gắn link → lấy link thật. URL dạng `/duong-dan` → thêm `https://fpt.vn`.
+- Ngày đọc được: ô ngày, `dd/MM/yyyy`, `yyyy-MM-dd`, `yyyy/MM/dd`, số ngày kiểu Sheets. Ô ngày trống → bỏ qua (chưa đăng). Có giá trị mà không đọc được → ghi LOG kèm số dòng plan.
+- Bài **trong kỳ** = Ngày xuất bản nằm trong Từ ngày → Đến ngày của kỳ. **New / Audit** theo cột Type (chứa chữ "audit" = Audit).
+- Bài **theo dõi lũy kế** (LS_BAI) = mọi khóa bài có Ngày xuất bản ≤ cuối kỳ, lấy theo lần đăng gần nhất.
 
-| Cột plan | Dùng làm |
-|---|---|
-| G Keywords | Tên bài |
-| H Type | New / Audit |
-| B Pillar | Chủ đề cấp 1 |
-| E Nhóm | Chủ đề cấp 2 |
-| D Goal | Traffic / Lead |
-| I PIC | Người viết |
-| A Nhân sự order | Người order |
-| N URL xuất bản | Khóa khớp số liệu |
-| O Ngày xuất bản | Xác định kỳ |
+| Cột plan | Dùng cho | Bắt buộc |
+|---|---|---|
+| URL xuất bản | Khóa khớp số liệu | Có |
+| Ngày xuất bản | Xác định kỳ | Có |
+| Keywords | Tên bài | Không |
+| Type | New / Audit | Không |
+| Pillar, Nhóm | Chủ đề cấp 1, 2 | Không |
+| Goal | Traffic / Lead (cờ 0 lead) | Không |
+| PIC | Người viết | Không |
+| Người giao | Người giao bài | Không |
 
-Script tìm cột theo **tên tiêu đề** (không theo vị trí), nên đổi thứ tự cột vẫn chạy; đổi tên cột thì phải sửa `readPlan_()`.
+Thiếu cột không bắt buộc → để trống, ghi LOG "File plan thiếu cột".
 
 ## 4. Khớp URL
 
-1. **Chuẩn hóa URL:** chữ thường, bỏ `https://`, `www.`, tham số `?…`, `#…`, dấu `/` cuối.
-2. **Khóa bài:** URL chứa `/tin-tuc/` và kết thúc bằng `-<số>.html` → khóa = `tin-tuc#<số>` (ID bài). **Mọi slug cùng ID gộp thành 1 bài.** Ví dụ `…-cho-gia-dinh-11737.html` và `…-moi-nhat-2026-11737.html` → `tin-tuc#11737`.
+Mọi nguồn (plan, GSC, Power BI, Ahrefs, Spin) quy về **khóa bài**:
+
+1. Chuẩn hóa: chữ thường, bỏ `http(s)://`, `www.`, `?tham số`, `#`, dấu `/` cuối.
+2. URL chứa `/tin-tuc/` và kết thúc `-<số>.html` → khóa = `tin-tuc#<số>`. Mọi slug cùng ID là 1 bài.
 3. URL khác → khóa = URL đã chuẩn hóa.
 
 ## 5. Số tổng (LS_TONG)
 
 | Chỉ số | Toàn website | Trang tin tức |
 |---|---|---|
-| Traffic | Tổng clicks RAW_GSC (hoặc số nhập tay ở CONFIG nếu có) | Tổng clicks URL chứa `/tin-tuc/` |
-| Leads / Gross / Đơn | Tổng cột "Tổng" của file Power BI, **kể cả dòng không có URL** | Chỉ URL chứa `/tin-tuc/` |
-| KW Top 3 / 10 / 100 | Số dòng Ahrefs có Position ≤ 3 / 10 / 100 | Chỉ dòng có URL chứa `/tin-tuc/` |
+| Traffic | Tổng clicks RAW_GSC (hoặc số nhập tay ở CONFIG) | Clicks URL chứa `/tin-tuc/` |
+| Leads / Gross / Đơn | Tổng cột "Tổng" Power BI, **kể cả dòng không có URL** | Chỉ URL `/tin-tuc/` |
+| KW Top 3 / 10 / 100 | Số dòng Ahrefs có Position ≤ 3 / 10 / 100 | Chỉ URL `/tin-tuc/` |
 
 ## 6. Ranking
 
 | Phạm vi | Nguồn | Cách lấy |
 |---|---|---|
 | Website, tin tức | Ahrefs | Đếm KW Top 3 / 10 / 100 |
-| Từng bài | Ahrefs | KW mang nhiều traffic nhất của khóa bài (bằng nhau thì lấy hạng tốt hơn) + hạng của KW đó. Ahrefs không ghi nhận KW nào → "Chưa có dữ liệu" (**không** tính là rớt hạng) |
-| KW follow | Spin editor | Xem mục 7 |
+| Từng bài | Ahrefs | KW mang nhiều traffic nhất của khóa bài (bằng nhau lấy hạng tốt hơn) + hạng KW đó. Không có KW nào → "Chưa có dữ liệu" (**không** tính rớt hạng) |
+| KW follow | Spin editor | Mục 7 |
 
 ## 7. KW follow (Spin editor)
 
-**Khung ngày check — mỗi lần check chỉ thuộc đúng 1 kỳ:**
+- Danh sách ở `KW_FOLLOW_LIST` (Từ khóa, Volume, URL mục tiêu). Khớp từ khóa không phân biệt hoa thường.
+- Chọn lần check riêng cho từng từ khóa:
+  - **Tuần**: check từ **T3 tuần đó → T2 tuần sau**, lấy lần **muộn nhất**.
+  - **Tháng**: 1) check đúng **ngày cuối tháng** → 2) lần **gần nhất sau đó** (tối đa 7 ngày) → 3) không có thì lần **muộn nhất trong tháng**.
+- Vị trí `>100` / trống / 0 → "Ngoài Top 100".
 
-| Kỳ | Khung ngày check | Lấy lần nào |
-|---|---|---|
-| Tuần CN → T7 | Thứ Ba của tuần đó → Thứ Hai tuần sau | Muộn nhất (thường là check Thứ Hai) |
-| Tháng | Ngày cuối tháng → tối đa 7 ngày sau | Ngày cuối tháng; không có thì lần gần nhất sau đó |
-
-Ví dụ: tuần 22–28/11 lấy check 24/11 → 30/11; tuần 29/11–05/12 lấy check 01/12 → 07/12.
-
-**Tình trạng URL (LS_KW):**
-
-| Tình trạng | Điều kiện |
+| Tình trạng URL | Điều kiện |
 |---|---|
-| Đúng URL | URL đang rank (Liên kết hiển thị) cùng khóa bài với URL mục tiêu |
-| Sai URL | URL đang rank khác URL mục tiêu |
-| Ngoài Top 100 | Spin ghi `>100` |
+| Đúng URL | URL đang rank cùng khóa bài với URL mục tiêu |
+| Sai URL | Khác khóa bài |
+| Ngoài Top 100 | Vị trí > 100 |
+| Chưa có URL mục tiêu | KW chưa điền URL mục tiêu |
 | Chưa check trong kỳ | Không có lần check trong khung |
-| Chưa có URL mục tiêu | KW_FOLLOW_LIST thiếu URL mục tiêu |
 
 ## 8. Cảnh báo
 
 | Cảnh báo | Điều kiện | Ngưỡng (CONFIG) |
 |---|---|---|
-| Traffic cao, 0 lead | **Goal chứa "Lead"** VÀ traffic kỳ ≥ ngưỡng VÀ leads = 0 | 500 |
+| Traffic cao, 0 lead | Goal chứa "Lead" VÀ traffic kỳ ≥ ngưỡng VÀ leads = 0 (kỳ có GSC) | 500 |
 | Rớt hạng | Bài Audit: hạng kỳ này kém hơn hạng trước Audit từ X bậc | 5 |
 | Tăng hạng mạnh | Bài Audit: hạng kỳ này tốt hơn hạng trước Audit từ X bậc | 5 |
 
-- **Hạng trước Audit** = hạng của bài ở kỳ gần nhất (cùng loại kỳ) **kết thúc trước ngày đăng lại**, lấy từ `LS_BAI`. Kỳ đầu tiên chưa có lịch sử → trống.
-- Δ hạng = hạng trước − hạng hiện tại (dương = tăng hạng). Hạng hiện tại "Chưa có dữ liệu" → không tính Δ.
+- **Hạng trước Audit** = hạng của khóa bài ở kỳ gần nhất (cùng loại kỳ) **kết thúc trước ngày đăng lại**, có hạng, lấy từ LS_BAI. Bài chưa từng có trong LS_BAI trước đó → trống.
+- Δ hạng = hạng trước − hạng hiện tại (dương = tăng hạng).
 
 ## 9. Ghi đè & thứ tự
 
-- Chạy lại cùng 1 kỳ = ghi đè đúng kỳ đó; các kỳ khác giữ nguyên.
-- `BAI_DANG` luôn hiện **kỳ mới nhất theo ngày**; chạy bù kỳ cũ không đè.
-- `LS_*` tự sắp: Tuần trước Tháng, trong mỗi loại kỳ mới nhất lên đầu.
-- `TONG_HOP` hiện tối đa 12 tuần + 12 tháng gần nhất; cột cuối = % kỳ mới nhất so với kỳ liền trước.
+- Chạy lại cùng kỳ = xóa và ghi lại toàn bộ dòng của kỳ đó trong LS_BAI, LS_KW, LS_TONG.
+- Thứ tự dòng: Tuần trước Tháng, mới nhất lên đầu.
+- **BAI_DANG** dựng lại sau mọi lần chạy: mỗi lần đăng trong file plan 1 dòng, số liệu lấy từ LS_BAI của **kỳ mới nhất** (Đến ngày lớn nhất trong LS_TONG; bằng nhau ưu tiên Tuần). Bài đăng sau kỳ đó có dòng nhưng cột số để trống.
+- **♻️ / 🔁 Chạy lại** đi từ cũ → mới (tuần trước, tháng sau) để Hạng trước Audit dùng đúng lịch sử; không đụng tab RAW đang dán; kỳ lỗi giữ nguyên số cũ.
+- **⚙️ Thiết lập file** không xóa dữ liệu, chỉ ghi lại dòng tiêu đề.

@@ -1,99 +1,93 @@
 # Tài liệu kỹ thuật (dev / AI)
 
-Script: `src/BaoCaoSEO.gs` — Google Apps Script (V8), container-bound vào file data. Một file duy nhất, không thư viện ngoài.
+`src/BaoCaoSEO.gs` — Google Apps Script V8, gắn vào file data (container-bound), 1 file duy nhất, phiên bản 2.0.
 
 ## Quy ước
 
-- Ngày nội bộ luôn là chuỗi `yyyy-MM-dd` (so sánh bằng chuỗi). Đổi từ ô Sheet bằng `ymdOf_()`; tính toán ngày bằng `Date.UTC` / `addDays_()` để tránh lệch múi giờ. Hiển thị bằng `vn_()`.
-- Chuỗi tiếng Việt đọc từ file export có thể ở dạng Unicode tổ hợp (NFD) → luôn so sánh qua `nh_()` (NFC + lowercase + gộp khoảng trắng).
-- Số từ export có thể là chuỗi `"3.510"`, `"1,75"`, `"-"` → luôn qua `num_()`.
-- Tab RAW tìm cột theo **tên tiêu đề**, không theo vị trí.
-- Cột của tab lịch sử khai báo trong hằng `H_*`. **Thêm cột mới phải thêm vào CUỐI mảng**; `thietLapFile()` và `sheetWithHeader_()` chỉ bổ sung tiêu đề khi bảng cũ là tiền tố của bảng mới — chèn giữa sẽ làm `thietLapFile()` xóa tab và lệch dữ liệu cũ.
+- Ngày nội bộ là chuỗi `yyyy-MM-dd`; tính toán bằng `Date.UTC`. Đọc ngày từ ô qua `ymdOf_()`, hiển thị qua `vn_()`.
+- Chuỗi từ file export có thể ở dạng Unicode NFD → luôn qua `nh_()` (NFC + chữ thường) trước khi so sánh tiêu đề.
+- Tìm cột trong file nguồn theo **tên tiêu đề**, không theo vị trí.
+- Cột của tab script ghi truy cập qua bảng chỉ số tạo từ mảng tiêu đề: `B` (BAI_DANG), `LB` (LS_BAI), `LK` (LS_KW), `LT` (LS_TONG), ví dụ `row[LB['Traffic']]`.
+- **Thêm cột mới: chỉ thêm vào CUỐI mảng `H_*`.** `sheetWithHeader_()` chỉ ghi lại dòng tiêu đề, không dời dữ liệu — chèn giữa sẽ làm dữ liệu cũ lệch cột.
+- Ô trống `''` = "chưa có dữ liệu" (ví dụ kỳ bỏ qua GSC); `0` = có dữ liệu và bằng 0. Không trộn hai nghĩa.
+- Code sửa xong luôn giao **nguyên file** để dán thay toàn bộ.
+
+## Cấu trúc file
+
+| Mục | Nội dung |
+|---|---|
+| 1. Hằng số | `SH`, `K`, `PLAN_COLS`, `H_*`, chỉ số cột, ngưỡng, biến trạng thái `RAW_SRC`, `PLAN_CACHE` |
+| 2. Menu | `onOpen`, `onEdit` |
+| 3. Thiết lập | `thietLapFile`, `buildGuide_` |
+| 4. Kiểm tra RAW | `kiemTraRaw`, `checkRaw_`, `checkPart_`, `buildCheckMsg_` |
+| 5. Cập nhật kỳ | `capNhatKy`, `doUpdate_` |
+| 6. Cập nhật lẻ | `PARTS`, `moCapNhatLe`, `capNhatLe` |
+| 7. Chạy lại | `moChayLai`, `chayLaiTuLuu`, `lamLaiToanBo`, `runArchives_`, `listArchives_`, `loadArchive_` |
+| 8. TONG_HOP | `lamMoiTongHop`, `buildTongHop_` |
+| 9. Tính toán | `aggregate_`, `scopeVals_`, `evalEvent_`, `lsView_`, `buildKwRows_`, `readRankHistory_`, `latestEvents_`, `buildBaiDang_`, `dungLaiBaiDang` |
+| 10. Bản sao RAW | `archiveRaw_`, `archiveTabs_`, `archiveFile_`, `archiveFolder_`, `writeInfo_`, `readInfo_` |
+| 11. File plan | `readPlan_` |
+| 12. Đọc RAW | `rawValues_`, `rawEmpty_`, `parseGsc_`, `parsePbi_`, `parseAhrefs_`, `parseSpin_`, `spinWindow_`, `pickSpin_`, `readKwList_` |
+| 13. Ghi dữ liệu | `sheetWithHeader_`, `readRows_`, `replacePeriod_`, `writeAll_`, `appendRows_`, `logError_` |
+| 14. CONFIG + kỳ | `readCfg_`, `detectPeriod_`, `period_`, `setCfgPeriod_`, `refreshPeriodCells_`, `periodExists_`, `readGscDates_`, `clearRunDates_` |
+| 15. Tiện ích | `ymdOf_`, `num_`, `normUrl_`, `keyOf_`, `nh_`, … |
 
 ## Luồng 🔄 Cập nhật kỳ
 
 ```
-capNhatKy()                       (UI: khóa, hỏi xác nhận)
- ├─ detectPeriod_()               đọc bộ lọc ngày 3 file Power BI → period
- ├─ setCfgPeriod_(p)              ghi Loại kỳ / Ngày bắt đầu vào CONFIG
- ├─ checkRaw_(p)                  errors (chặn) / warns (hỏi) / info
- └─ doUpdate_(p, chk, t0)         phần lõi, không dùng UI
-     ├─ readPlan_(cfg)            file plan → events (mỗi lần đăng)
-     ├─ parseGsc_ / parsePbi_ ×3 / parseAhrefs_ → gộp theo keyOf_() vào agg{}
-     ├─ tongRows (LS_TONG)
-     ├─ readRankHistory_()        lịch sử hạng (trước khi ghi kỳ mới)
-     ├─ BAI_DANG  ← evalEvent_()  chỉ ghi khi kỳ ≥ kỳ mới nhất (latestEnd_)
-     ├─ LS_BAI    ← replacePeriod_()
-     ├─ LS_KW     ← buildKwRows_() ← parseSpin_ + pickSpin_ + spinWindow_
-     ├─ archiveRaw_()             bản sao 6 tab RAW → Drive
-     ├─ LS_TONG   ← replacePeriod_()
-     ├─ buildTongHop_()
-     ├─ LOG
-     └─ clearRunDates_()          xóa ô ngày GSC + Ahrefs
+capNhatKy
+ ├─ detectPeriod_()                 kỳ từ bộ lọc 3 file Power BI
+ ├─ setCfgPeriod_(p)                ghi kỳ vào CONFIG
+ ├─ checkRaw_(p)                    checkPart_ × 6 → errors (chặn) / warns (hỏi) / src (dữ liệu đã đọc, null = bỏ qua)
+ └─ doUpdate_(p, chk, opts)
+     ├─ readPlan_(cfg)              events (URL + ngày), badDate, missingCols
+     ├─ aggregate_(cfg, src)        gộp theo khóa bài
+     ├─ readRankHistory_()          đọc LS_BAI TRƯỚC khi ghi kỳ này
+     ├─ replacePeriod_(LS_BAI / LS_KW / LS_TONG)
+     ├─ archiveRaw_()               trừ khi opts.archiveUrl
+     ├─ buildBaiDang_() + buildTongHop_()   trừ khi opts.noTongHop
+     ├─ appendRows_(LOG)
+     └─ clearRunDates_()            trừ khi opts.archiveUrl
 ```
 
 ## Luồng 🧩 Cập nhật lẻ
 
-`moCapNhatLe()` mở HtmlService dialog → `capNhatLe(parts)` (gọi qua `google.script.run`).
-Kỳ từ CONFIG, kỳ phải tồn tại (`periodExists_`). Chỉ parse nguồn được tick, sửa tại chỗ các cột tương ứng trong `LS_BAI` / `LS_TONG`, tính lại cảnh báo bằng `evalEvent_()` với sự kiện từ `latestEvents_()`; Spin → `buildKwRows_()`; sau đó `refreshBaiDangFromLs_()`, `archiveTabs_()`, `buildTongHop_()`.
+`moCapNhatLe` (hộp thoại) → `capNhatLe(parts)`: kỳ từ CONFIG → `checkPart_(id, p, cfg, false)` cho từng phần → `aggregate_` chỉ với nguồn được chọn → sửa tại chỗ cột liên quan trong LS_BAI (tính lại cảnh báo qua `lsView_`) và LS_TONG (`scopeVals_`) → LS_KW nếu có Spin → `buildBaiDang_` (đọc lại file plan) → `archiveTabs_` (thay tab + cập nhật INFO) → `buildTongHop_`.
 
-## Luồng ♻️ Chạy lại từ bản lưu (1.12)
+## Luồng ♻️ / 🔁 Chạy lại từ bản lưu
 
-`moChayLai` (hộp thoại) → `chayLaiTuLuu(codes)`: `listArchives_` → `PLAN_CACHE = readPlan_` → mỗi kỳ: `RAW_SRC = loadArchive_()` → `detectPeriod_` → `checkRaw_` → `doUpdate_(p, chk, t, { archiveUrl, noTongHop })` → cuối cùng `buildTongHop_` 1 lần.
-Khi `RAW_SRC` khác null, `rawValues_`, `readGscDates_`, `readCfg_().ahDate` đọc từ bản lưu thay vì sheet. `doUpdate_` với `archiveUrl` thì không chép đè file lưu và không xóa ô ngày. Giới hạn `RERUN_MAX_MS` = 270 giây.
+- `runArchives_(codes, t0)`: `listArchives_()` (Tuần trước Tháng, cũ → mới) → `PLAN_CACHE = readPlan_()` → mỗi kỳ: `RAW_SRC = loadArchive_()` → `detectPeriod_` → `checkRaw_` → `doUpdate_(…, { archiveUrl, noTongHop })` → cuối cùng `buildBaiDang_` + `buildTongHop_` 1 lần. Dừng nhận kỳ mới sau `RUN_MAX_MS` (270 giây).
+- Khi `RAW_SRC` khác null: `rawValues_`, `readGscDates_`, `readCfg_().ahDate` đọc từ bản lưu thay vì sheet → không đụng tab RAW đang dán.
+- Ngày Ahrefs của bản lưu: LS_TONG của kỳ → INFO → (có dữ liệu mà không có ngày) ngày cuối kỳ. Ngày GSC: ô I1:I2 trong tab RAW_GSC của bản lưu → INFO.
+- `lamLaiToanBo`: hàng đợi lưu ở `PropertiesService.getDocumentProperties()` khóa `LAM_LAI_TOAN_BO` = `{ queue, done, failed }`; còn kỳ thì bấm lại → YES chạy tiếp, NO bắt đầu lại.
 
-## Danh sách hàm
+## Hằng số hay chỉnh
 
-| Nhóm | Hàm |
-|---|---|
-| Menu / trigger | `onOpen`, `onEdit` (tự tính Ngày kết thúc + Mã kỳ khi sửa CONFIG) |
-| Thiết lập | `thietLapFile`, `seedKwFromOld_`, `buildGuide_` |
-| Cập nhật kỳ | `capNhatKy`, `doUpdate_`, `toast_`, `buildKwRows_`, `evalEvent_` |
-| Cập nhật lẻ | `moCapNhatLe`, `capNhatLe`, `latestEvents_`, `refreshBaiDangFromLs_`, `archiveTabs_` |
-| Kiểm tra | `kiemTraRaw`, `checkRaw_` (trả thêm `skipGsc`, `skipAh`), `buildCheckMsg_`, `rawEmpty_`, `skipState_` |
-| Kỳ | `detectPeriod_`, `period_`, `setCfgPeriod_`, `refreshPeriodCells_`, `periodExists_`, `latestEnd_`, `lastSunday_` |
-| Đọc nguồn | `readPlan_`, `rawValues_`, `parseGsc_`, `parsePbi_`, `parseAhrefs_`, `parseSpin_`, `readKwList_`, `readGscDates_` |
-| Spin | `spinWindow_`, `spinWindowText_`, `pickSpin_` |
-| Lịch sử | `readRankHistory_`, `replacePeriod_` (ghi đè kỳ + sắp xếp), `writeAll_`, `appendRows_`, `sheetWithHeader_` |
-| Tổng hợp | `lamMoiTongHop`, `buildTongHop_` |
-| Lưu trữ | `archiveRaw_`, `archiveFolder_`, `archiveTabs_` |
-| Config | `readCfg_`, `readCfgMap_`, `cfgRow_`, `clearRunDates_`, `firstDef_` |
-| Tiện ích | `tz_`, `iso_`, `pad_`, `vn_`, `round1_`, `fmtN_`, `nh_`, `ymdOf_`, `num_`, `normUrl_`, `keyOf_`, `addDays_`, `getOrCreate_`, `styleHeader_` |
-
-## Hằng số quan trọng
-
-| Hằng | Ý nghĩa |
-|---|---|
-| `SH` | Tên các tab |
-| `K` | Nhãn CONFIG (cột A). Đổi nhãn = mất giá trị cũ khi Thiết lập lại → giữ nhãn cũ trong `firstDef_()` như `SPIN_LAG_OLD` |
-| `H_BAI`, `H_LSBAI`, `H_LSKW`, `H_LSTONG`, `H_LOG`, `H_KWL` | Tiêu đề cột |
-| `PBI_ORDER` | Order mong đợi của từng tab Power BI (0 / 2 / 3) |
-| `GSC_DATE` | Ô ngày GSC trên RAW_GSC (H1:I2) |
-| `SPIN_MONTH_MAX_DAYS` | Kỳ tháng tìm check Spin tối đa 7 ngày sau cuối tháng |
-| `ARCHIVE_FOLDER` | Tên thư mục lưu trữ trên Drive |
-
-## Bỏ qua nguồn (1.10)
-
-- `skipState_(cfg)`: nguồn được bỏ qua khi `rawEmpty_(tab)` VÀ ô ngày trống. `checkRaw_` đưa cờ ra `chk.skipGsc` / `chk.skipAh`; `doUpdate_` thay parser bằng `{ ok: true, rows: [] }` và ghi `''` (không phải 0) cho các cột của nguồn đó.
-- Đánh dấu kỳ thiếu: LS_TONG cột 14 = `SRC_NO_GSC` (thiếu GSC); KW Top 3 và Top 100 cùng `''` (thiếu Ahrefs). `buildTongHop_` đọc qua `miss(p, kind)` rồi tô `MISS_COLOR` + `MISS_NOTE`.
-- `capNhatLe` ghi đè các cột đó nên tự xóa dấu thiếu, không cần xử lý riêng.
+| Hằng số | Mặc định | Ý nghĩa |
+|---|---|---|
+| `PLAN_COLS` / `PLAN_REQUIRED` | xem code | Tên cột file plan (chữ thường) |
+| `GSC_DATE` | H1:I2 | Ô nhãn + ô ngày trên RAW_GSC |
+| `PBI_ORDER` | 0 / 2 / 3 | Order Power BI của từng tab |
+| `AHREFS_MIN_ROWS` | 15000 | Dưới số này thì cảnh báo |
+| `SPIN_MONTH_MAX_DAYS` | 7 | Kỳ tháng: số ngày sau cuối tháng còn nhận check Spin |
+| `RUN_MAX_MS` | 270000 | Giới hạn thời gian mỗi lượt chạy lại |
 
 ## Chỗ cần sửa khi nguồn thay đổi
 
-| Thay đổi | Sửa |
+| Thay đổi | Sửa ở |
 |---|---|
-| File plan đổi tên cột / thêm cột cần dùng | `readPlan_()` → object `need` |
-| Power BI đổi câu chữ dòng bộ lọc | `parsePbi_()` → 2 regex `KPI Tổng Order` và `sau … và trước …` |
-| GSC / Ahrefs / Spin đổi tên cột | `parseGsc_()`, `parseAhrefs_()`, `parseSpin_()` |
-| Đổi quy tắc khớp bài | `keyOf_()` (ảnh hưởng toàn bộ lịch sử — nên chạy lại các kỳ) |
-| Đổi điều kiện cảnh báo | `evalEvent_()` |
-| Đổi khung ngày Spin | `spinWindow_()`, `pickSpin_()` |
-| Thêm / bớt chỉ số TONG_HOP | `buildTongHop_()` → mảng `metrics` |
+| File plan đổi tên cột | `PLAN_COLS` |
+| GSC đổi tên cột | regex trong `parseGsc_` |
+| Power BI đổi dòng bộ lọc / tên cột | regex trong `parsePbi_` |
+| Ahrefs đổi tên cột | `parseAhrefs_` |
+| Spin đổi tên cột / định dạng ngày | `parseSpin_` + `ymdOf_` |
+| Thêm chỉ số TONG_HOP | mảng `metrics` trong `buildTongHop_` |
+| Thêm cột vào tab lịch sử | cuối mảng `H_*` + nơi tạo dòng trong `doUpdate_` / `capNhatLe` |
 
 ## Quyền Google cần cấp
 
-Spreadsheet (file data + đọc file plan qua `openById`), Drive (tạo thư mục / file lưu trữ, `moveTo`), giao diện (dialog, menu).
+Đọc / ghi Sheet hiện tại, mở file plan theo ID (`SpreadsheetApp.openById`), tạo / ghi file trong Drive (`DriveApp`), hộp thoại (`HtmlService`), lưu trạng thái (`PropertiesService`).
 
 ## Kiểm thử
 
-Không có test tự động. Các hàm thuần (`period_`, `keyOf_`, `num_`, `ymdOf_`, `parsePbi_`, `parseSpin_`, `pickSpin_`, `detectPeriod_`, `buildTongHop_`) đã được chạy thử bằng Node với `SpreadsheetApp` / `Utilities` giả lập và dữ liệu export thật (Power BI, Spin). Các phần dùng Drive, HtmlService, Lock chỉ chạy được trong Apps Script — kiểm tra thủ công sau mỗi lần sửa.
+Không có test tự động trong repo. Bản 2.0 được chạy thử bằng mock SpreadsheetApp / DriveApp trên Node: cập nhật kỳ đủ nguồn, chặn RAW cũ, bỏ qua GSC + Ahrefs, cập nhật lẻ bổ sung (hết ô cam, cảnh báo tính lại), Thiết lập file giữ dữ liệu, Làm lại toàn bộ hết giờ → chạy tiếp, tab RAW đang dán không bị đụng.
