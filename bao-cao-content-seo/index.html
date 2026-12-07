@@ -746,6 +746,7 @@
     border-radius:12px; padding:6px 10px; cursor:pointer; margin-left:4px;
   }
   .who-badge .logout-btn:hover{ color:var(--ink); border-color:var(--ink-faint); }
+  html.embedded .topbar.embedded-hide{ display:none; }
 
   .gate-screen{
     display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center;
@@ -927,10 +928,18 @@
 
 </head>
 <body>
+<script>
+  // Nhúng qua iframe trong web tổng (vd mục "Báo cáo Content SEO" ở sidebar)
+  // thì web tổng ĐÃ có sẵn tiêu đề + nút đăng xuất riêng ở topbar của nó rồi
+  // -> ẩn hẳn khối tiêu đề/avatar/đăng xuất bên trong trang này cho đỡ trùng
+  // lặp (và tránh lộ 1 nút "Đăng xuất" thứ 2 có thể gây hiểu nhầm). Mở trực
+  // tiếp URL trang này (không qua iframe) thì vẫn hiện đầy đủ như cũ.
+  if (window.self !== window.top) document.documentElement.classList.add('embedded');
+</script>
 <div id="appRoot" style="display:none;">
 <div class="shell">
   <main class="main" style="flex:1 1 auto;">
-    <div class="topbar">
+    <div class="topbar embedded-hide">
       <div>
         <h1>Báo cáo Content SEO</h1>
         <div class="sub">Hiệu quả Content SEO cho fpt.vn — chỉ Admin xem được trang này</div>
