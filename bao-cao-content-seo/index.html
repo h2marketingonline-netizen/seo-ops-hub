@@ -962,7 +962,7 @@ function initials(name){ const p=(name||'?').trim().split(' '); return (p[p.leng
    2) (Supabase URL/key giữ nguyên, lấy y hệt từ web tổng — anon key
       không phải bí mật, quyền truy cập được chặn bằng RLS + check role)
    ============================================================ */
-const DATA_URL = 'https://script.google.com/macros/s/AKfycbwMDgYGw2JbiqZ-bHs1keN9q-bhLW7uw8lS1HUoyxW8YrLTTcLLN0U77V1Y05Az3dAe/exec';
+const DATA_URL = 'https://script.google.com/macros/s/AKfycbxYfsYEejeNTs331t_x-4CQNumMcbM3fWJz9Do_SyFmEQKciShqu2RpfA6DZtTERGIQ/exec';
 const SUPABASE_URL = "https://dsrzydaaowflvfvaxfkh.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRzcnp5ZGFhb3dmbHZmdmF4ZmtoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODkzNzE5MDksImV4cCI6MjEwNDk0NzkwOX0.vVJMhRMf7b4wzqHIzcWepd3k5eBUx6c0id3I8i5fLFY";
 const sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
@@ -1031,8 +1031,6 @@ async function boot(){
     return;
   }
   window.REAL = data;
-  window.REAL_POSTS92 = data.posts92 || [];
-  window.REAL_KWFOLLOW57 = data.kwFollow57 || [];
   try{
     await loadReportScript();
   }catch(e){
