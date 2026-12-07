@@ -1,6 +1,6 @@
 # Quy tắc tính
 
-Mọi quy tắc script đang áp dụng (phiên bản 2.0.2). Đổi quy tắc thì sửa cả file này.
+Mọi quy tắc script đang áp dụng (phiên bản 2.0.3). Đổi quy tắc thì sửa cả file này.
 
 ## 1. Kỳ báo cáo
 
@@ -91,6 +91,7 @@ Mọi nguồn (plan, GSC, Power BI, Ahrefs, Spin) quy về **khóa bài**:
 - Chọn lần check riêng cho từng từ khóa:
   - **Tuần**: check từ **T3 tuần đó → T2 tuần sau**, lấy lần **muộn nhất**.
   - **Tháng**: 1) check đúng **ngày cuối tháng** → 2) lần **gần nhất sau đó** (tối đa 7 ngày) → 3) không có thì lần **muộn nhất trong tháng**.
+  - **Tháng, KW không có lần check phù hợp trong RAW_SPIN của kỳ tháng** (kể cả RAW_SPIN trống) → lấy từ các lần check đã ghi ở **LS_KW kỳ tuần**, áp cùng rule tháng. Cột Nguồn = `Spin editor (từ tuần W…)`. Vì vậy nên chạy các tuần trước khi chạy tháng (🔁 / ♻️ đã tự chạy tuần trước tháng).
 - Vị trí `>100` / trống / 0 → "Ngoài Top 100".
 
 | Tình trạng URL | Điều kiện |

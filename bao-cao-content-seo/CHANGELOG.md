@@ -4,6 +4,7 @@ Ghi chú thay đổi của `src/BaoCaoSEO.gs`. Cột **Sau khi dán code** = vi�
 
 | Phiên bản | Ngày | Thay đổi | Sau khi dán code |
 |---|---|---|---|
+| 2.0.3 | 07/12/2026 | Kỳ **tháng**: KW nào RAW_SPIN tháng không có lần check phù hợp thì lấy từ các lần check đã ghi ở LS_KW kỳ tuần (cùng rule tháng). Cột Nguồn ghi `Spin editor (từ tuần W…)`. Kỳ tháng không cần dán Spin riêng | ♻️ Chạy lại các kỳ tháng |
 | 2.0.2 | 07/12/2026 | Spin kỳ **tháng**: đúng ngày cuối tháng → lần gần nhất sau đó (≤ 7 ngày) → **không có thì lần muộn nhất trong tháng** (trước đây bỏ trống). Kỳ tuần không đổi | ♻️ Chạy lại các kỳ tháng |
 | 2.0.1 | 07/12/2026 | BAI_DANG **luôn được dựng lại** sau mọi lần chạy (Cập nhật kỳ, Cập nhật lẻ, Chạy lại, Làm lại toàn bộ) theo kỳ mới nhất trong LS_TONG, số lấy từ LS_BAI — không còn trường hợp bị trống. Thêm menu **📋 Dựng lại BAI_DANG** (không cần RAW) kèm báo cáo số dòng plan đọc được | Bấm 📋 Dựng lại BAI_DANG |
 | 2.0 | 07/12/2026 | **Viết lại toàn bộ** theo rule hiện hành (xem [docs/RULES.md](docs/RULES.md)). Gộp mọi thay đổi 1.x, bỏ phần cũ (nhãn CONFIG cũ, ô "Trạng thái được tính", chuyển KW từ tab KW_FOLLOW cũ). Thêm **🔁 Làm lại toàn bộ** (chạy lại mọi kỳ từ bản lưu RAW, tự nối tiếp khi hết giờ). File plan thiếu cột phụ chỉ ghi LOG, không dừng. ⚙️ Thiết lập file không bao giờ xóa dữ liệu | ⚙️ Thiết lập file → 🔁 Làm lại toàn bộ |

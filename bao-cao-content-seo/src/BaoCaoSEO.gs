@@ -1,7 +1,7 @@
 /**
  * ============================================================
  *  FILE DATA — BÁO CÁO CONTENT SEO FPT.VN
- *  Phiên bản 2.0.2 — 07/12/2026 (bản 2.0 viết lại toàn bộ, thay cho các bản 1.x)
+ *  Phiên bản 2.0.3 — 07/12/2026 (bản 2.0 viết lại toàn bộ, thay cho các bản 1.x)
  *
  *  Menu "📊 Báo cáo SEO":
  *   🔄 Cập nhật kỳ                  → tự nhận kỳ từ Power BI, đọc 6 tab RAW + file plan, ghi lịch sử, lưu bản sao RAW
@@ -22,7 +22,7 @@
 // =====================================================================
 //  1. HẰNG SỐ
 // =====================================================================
-const VERSION = '2.0.2';
+const VERSION = '2.0.3';
 
 const SH = {
   CONFIG: 'CONFIG', KWL: 'KW_FOLLOW_LIST',
@@ -242,7 +242,7 @@ function buildGuide_(ss) {
     ['RULE CHÍNH'],
     ['• Bài đăng: tab PLAN CONTENT của file plan — cột "URL xuất bản" có link VÀ cột "Ngày xuất bản" có ngày. Không xét Trạng thái.'],
     ['• Bài /tin-tuc/ khớp số liệu theo ID bài (số cuối URL) — mọi slug cùng ID là 1 bài. URL dạng /duong-dan tự thêm fpt.vn.'],
-    ['• Spin: Tuần lấy lần check muộn nhất từ T3 → T2 tuần sau. Tháng: check ngày cuối tháng → không có thì lần gần nhất sau đó (≤ 7 ngày) → vẫn không có thì lần muộn nhất trong tháng.'],
+    ['• Spin: Tuần lấy lần check muộn nhất từ T3 → T2 tuần sau. Tháng: check ngày cuối tháng → không có thì lần gần nhất sau đó (≤ 7 ngày) → vẫn không có thì lần muộn nhất trong tháng. RAW_SPIN tháng không có thì lấy từ các lần check của kỳ tuần (LS_KW).'],
     ['• Ranking bài, website, tin tức: Ahrefs. KW follow: Spin editor. Bài Ahrefs chưa ghi nhận → "' + NO_DATA + '" (không tính là rớt hạng).'],
     [''],
     ['MENU KHÁC'],
@@ -333,11 +333,11 @@ function checkPart_(id, p, cfg, allowSkip) {
   }
   if (id === 'spin') {
     const x = parseSpin_();
-    if (!x.ok) { (allowSkip ? r.warns : r.errors).push('RAW_SPIN: ' + x.error + (allowSkip ? ' — KW follow sẽ ghi "Chưa check trong kỳ".' : '')); r.data = x; return r; }
+    if (!x.ok) { (allowSkip ? r.warns : r.errors).push('RAW_SPIN: ' + x.error + (allowSkip ? (p.type === 'Tháng' ? ' — KW follow lấy từ các lần check ở kỳ tuần (LS_KW).' : ' — KW follow sẽ ghi "Chưa check trong kỳ".') : '')); r.data = x; return r; }
     const pick = pickSpin_(x.rows, p);
     r.data = x;
     r.info.push('RAW_SPIN: ' + x.rows.length + ' dòng · khung của kỳ: ' + spinWindowText_(pick.window) + (pick.dates.length ? ' → dùng ' + pick.dates.map(vn_).join(', ') : ''));
-    if (!pick.dates.length) r.warns.push('RAW_SPIN không có lần check nào trong khung ' + spinWindowText_(pick.window) + ' — KW follow sẽ ghi "Chưa check trong kỳ".');
+    if (!pick.dates.length) r.warns.push('RAW_SPIN không có lần check nào trong khung ' + spinWindowText_(pick.window) + (p.type === 'Tháng' ? ' — KW follow lấy từ các lần check đã có ở kỳ tuần (LS_KW), không có thì ghi "Chưa check trong kỳ".' : ' — KW follow sẽ ghi "Chưa check trong kỳ".'));
     return r;
   }
   throw new Error('Phần không hợp lệ: ' + id);
@@ -481,7 +481,7 @@ function doUpdate_(p, chk, opts) {
       '• Traffic website: ' + (web[LT['Traffic']] === '' ? 'chưa có GSC' : fmtN_(web[LT['Traffic']]) + ' · tin tức: ' + fmtN_(tong[1][LT['Traffic']])) + '\n' +
       '• Leads / Gross / Đơn website: ' + fmtN_(web[LT['Leads']]) + ' / ' + fmtN_(web[LT['Gross']]) + ' / ' + fmtN_(web[LT['Đơn online']]) + '\n' +
       '• KW follow (Spin ' + (kw.pick.dates.length ? kw.pick.dates.map(vn_).join(', ') : 'không có lần check') + '): ' + kw.rows.length +
-      ' — Sai URL ' + kw.wrongUrl + ', Ngoài Top 100 ' + kw.notRank + ', Chưa check ' + kw.notChecked + '\n' +
+      ' — Sai URL ' + kw.wrongUrl + ', Ngoài Top 100 ' + kw.notRank + ', Chưa check ' + kw.notChecked + (kw.fromWeek ? ', lấy từ kỳ tuần ' + kw.fromWeek : '') + '\n' +
       '• Cảnh báo: ' + FLAGS.map((f) => f + ' ' + flagCount[f]).join(', ') + '\n' +
       (plan.badDate.length ? '• ' + plan.badDate.length + ' dòng plan có Ngày xuất bản không đọc được — xem LOG\n' : '') +
       (plan.missingCols.length ? '• File plan thiếu cột: ' + plan.missingCols.join(', ') + ' (để trống)\n' : '') +
@@ -989,9 +989,12 @@ function lsView_(r) {
 /** Dòng LS_KW của 1 kỳ từ RAW_SPIN + KW_FOLLOW_LIST */
 function buildKwRows_(p, cfg, now, spin) {
   const pick = spin && spin.ok ? pickSpin_(spin.rows, p) : { map: {}, dates: [], window: spinWindow_(p) };
-  let wrongUrl = 0, notRank = 0, notChecked = 0;
+  // Kỳ tháng: KW không có lần check phù hợp trong RAW_SPIN → lấy từ các lần check đã ghi ở LS_KW kỳ tuần (cùng rule tháng)
+  const weekPick = p.type === 'Tháng' ? pickSpin_(weekChecks_(), p).map : {};
+  let wrongUrl = 0, notRank = 0, notChecked = 0, fromWeek = 0;
   const rows = readKwList_().map((kw) => {
-    const r = pick.map[nh_(kw.kw)];
+    let r = pick.map[nh_(kw.kw)];
+    if (!r && weekPick[nh_(kw.kw)]) { r = weekPick[nh_(kw.kw)]; fromWeek++; }
     let st;
     if (!r) { st = 'Chưa check trong kỳ'; notChecked++; }
     else if (r.out || !(r.pos > 0)) { st = 'Ngoài Top 100'; notRank++; }
@@ -1001,11 +1004,20 @@ function buildKwRows_(p, cfg, now, spin) {
     const row = new Array(H_LSKW.length).fill('');
     row[LK['Loại kỳ']] = p.type; row[LK['Mã kỳ']] = p.code; row[LK['Từ ngày']] = p.start; row[LK['Đến ngày']] = p.end;
     row[LK['Từ khóa']] = kw.kw; row[LK['Volume']] = kw.vol; row[LK['URL mục tiêu']] = kw.target;
-    if (r) { row[LK['Hạng']] = r.out || !(r.pos > 0) ? '>100' : r.pos; row[LK['URL đang rank']] = r.out ? '' : r.url; row[LK['Ngày check']] = r.date; row[LK['Nguồn']] = 'Spin editor'; }
+    if (r) { row[LK['Hạng']] = r.out || !(r.pos > 0) ? '>100' : r.pos; row[LK['URL đang rank']] = r.out ? '' : r.url; row[LK['Ngày check']] = r.date; row[LK['Nguồn']] = r.week ? 'Spin editor (từ tuần ' + r.week + ')' : 'Spin editor'; }
     row[LK['Tình trạng URL']] = st; row[LK['Cập nhật lúc']] = now;
     return row;
   });
-  return { rows: rows, pick: pick, wrongUrl: wrongUrl, notRank: notRank, notChecked: notChecked };
+  return { rows: rows, pick: pick, wrongUrl: wrongUrl, notRank: notRank, notChecked: notChecked, fromWeek: fromWeek };
+}
+
+/** Các lần check Spin đã ghi trong LS_KW của kỳ tuần → cùng dạng dòng parseSpin_ (kèm mã tuần nguồn) */
+function weekChecks_() {
+  return readRows_(SH.LSKW, H_LSKW).filter((r) => r[LK['Loại kỳ']] === 'Tuần' && r[LK['Ngày check']] !== '' && r[LK['Hạng']] !== '')
+    .map((r) => {
+      const out = String(r[LK['Hạng']]) === '>100';
+      return { kw: String(r[LK['Từ khóa']]), pos: out ? null : num_(r[LK['Hạng']]), out: out, date: ymdOf_(r[LK['Ngày check']]), url: String(r[LK['URL đang rank']] || ''), week: r[LK['Mã kỳ']] };
+    }).filter((r) => r.date);
 }
 
 /** Lịch sử hạng theo khóa bài (cùng loại kỳ, bỏ kỳ đang chạy), sắp theo Đến ngày tăng dần */

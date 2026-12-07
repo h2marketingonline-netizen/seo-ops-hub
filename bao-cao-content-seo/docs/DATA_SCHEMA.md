@@ -92,7 +92,7 @@ Script đọc theo **nhãn cột A**, không theo số dòng.
 
 ## LS_KW — từng KW follow × từng kỳ
 
-Loại kỳ · Mã kỳ · Từ ngày · Đến ngày · Từ khóa · Volume · URL mục tiêu · Hạng (số hoặc `>100`) · URL đang rank · Ngày check · Nguồn (`Spin editor`) · Tình trạng URL · Cập nhật lúc
+Loại kỳ · Mã kỳ · Từ ngày · Đến ngày · Từ khóa · Volume · URL mục tiêu · Hạng (số hoặc `>100`) · URL đang rank · Ngày check · Nguồn (`Spin editor` hoặc `Spin editor (từ tuần W…)` ở kỳ tháng) · Tình trạng URL · Cập nhật lúc
 
 ## LS_TONG — mỗi kỳ 2 dòng (Toàn website, Trang tin tức)
 

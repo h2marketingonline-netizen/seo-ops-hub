@@ -24,7 +24,7 @@
 | 6. Cập nhật lẻ | `PARTS`, `moCapNhatLe`, `capNhatLe` |
 | 7. Chạy lại | `moChayLai`, `chayLaiTuLuu`, `lamLaiToanBo`, `runArchives_`, `listArchives_`, `loadArchive_` |
 | 8. TONG_HOP | `lamMoiTongHop`, `buildTongHop_` |
-| 9. Tính toán | `aggregate_`, `scopeVals_`, `evalEvent_`, `lsView_`, `buildKwRows_`, `readRankHistory_`, `latestEvents_`, `buildBaiDang_`, `dungLaiBaiDang` |
+| 9. Tính toán | `aggregate_`, `scopeVals_`, `evalEvent_`, `lsView_`, `buildKwRows_`, `weekChecks_`, `readRankHistory_`, `latestEvents_`, `buildBaiDang_`, `dungLaiBaiDang` |
 | 10. Bản sao RAW | `archiveRaw_`, `archiveTabs_`, `archiveFile_`, `archiveFolder_`, `writeInfo_`, `readInfo_` |
 | 11. File plan | `readPlan_` |
 | 12. Đọc RAW | `rawValues_`, `rawEmpty_`, `parseGsc_`, `parsePbi_`, `parseAhrefs_`, `parseSpin_`, `spinWindow_`, `pickSpin_`, `readKwList_` |

@@ -3,7 +3,7 @@
 Google Sheet + Apps Script tổng hợp số liệu Content SEO của fpt.vn theo **tuần (CN → T7)** và **tháng**: bài đăng, traffic, leads / gross / đơn online, ranking (Ahrefs) và bộ từ khóa follow (Spin editor). Đây là nguồn dữ liệu cho trang báo cáo Content SEO.
 
 - **File data:** `[DATA] BÁO CÁO CONTENT SEO - FPT.VN` (Google Sheet)
-- **Script:** [`src/BaoCaoSEO.gs`](src/BaoCaoSEO.gs) — phiên bản **2.0.2**
+- **Script:** [`src/BaoCaoSEO.gs`](src/BaoCaoSEO.gs) — phiên bản **2.0.3**
 - **Người phụ trách:** Huỳnh Hà
 
 | Tài liệu | Dành cho | Nội dung |
