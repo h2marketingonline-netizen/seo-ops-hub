@@ -2898,7 +2898,10 @@ function attachHandlers(){
     initLoginScene();
   }
 
-  app.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click', ()=>{ state.page=b.dataset.nav; state.openTaskId=null; render(); }));
+  app.querySelectorAll('[data-nav]').forEach(b=>b.addEventListener('click', ()=>{
+  if(b.dataset.nav==='seoreport'){ window.location.href='/bao-cao-content-seo/'; return; }
+  state.page=b.dataset.nav; state.openTaskId=null; render();
+}));
   const logoutBtn = app.querySelector('[data-action="logout"]');
   if(logoutBtn) logoutBtn.addEventListener('click', ()=>{ sb.auth.signOut(); });
 
