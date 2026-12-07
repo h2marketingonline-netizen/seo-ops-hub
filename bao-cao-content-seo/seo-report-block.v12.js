@@ -225,17 +225,23 @@ function renderFilterBar(){
   }).join('');
   const managerOpts = MANAGERS.map(m=>`<option value="${escapeHtml(m)}" ${m===selectedManager?'selected':''}>${escapeHtml(m)}</option>`).join('');
   return `<div class="section-block" style="margin-top:0;">
-    <div class="filter-row">
-      <select class="seo-filter" id="f-topperiod" onchange="onPeriodChange(this)">
-        <optgroup label="Tuần">${weekOpts}</optgroup>
-        <optgroup label="Tháng">${monthOpts}</optgroup>
-      </select>
-      <select class="seo-filter" id="f-topmanager" onchange="onManagerChange(this)">
-        <option value="">Tất cả quản lý</option>
-        ${managerOpts}
-      </select>
+    <div class="filter-row" style="align-items:flex-end;">
+      <div class="field" style="flex:0 0 auto;min-width:190px;">
+        <label>Kỳ xem — Trọng tâm &amp; Tổng quan</label>
+        <select class="seo-filter" id="f-topperiod" onchange="onPeriodChange(this)">
+          <optgroup label="Tuần">${weekOpts}</optgroup>
+          <optgroup label="Tháng">${monthOpts}</optgroup>
+        </select>
+      </div>
+      <div class="field" style="flex:0 0 auto;min-width:190px;">
+        <label>Quản lý — áp dụng mục "Theo quản lý" &amp; 1-5</label>
+        <select class="seo-filter" id="f-topmanager" onchange="onManagerChange(this)">
+          <option value="">Tất cả quản lý</option>
+          ${managerOpts}
+        </select>
+      </div>
     </div>
-    <div class="hint">Bộ lọc kỳ áp dụng cho số liệu tổng (traffic/leads/gross/đơn online) ở phần Trọng tâm &amp; Tổng quan; bộ lọc quản lý áp dụng cho toàn bộ mục "Theo quản lý" và mục 1-5 bên dưới. Danh sách bài viết chi tiết chỉ có cho kỳ ${R.period.label} — kỳ duy nhất file hiện có đủ roster bài đăng.</div>
+    <div class="hint">Mục "Theo quản lý" và mục 1-5 bên dưới luôn hiển thị theo kỳ <b>${R.period.label}</b> (kỳ duy nhất file hiện có đủ roster bài đăng chi tiết) — không đổi theo bộ lọc kỳ ở trên, chỉ đổi theo bộ lọc quản lý.</div>
   </div>`;
 }
 
@@ -289,7 +295,7 @@ function renderManagerPanel(manager){
   if(!manager){
     const rows = R.postsByManager.map(m=>({label:m.nhanSu, val:m.traffic, pct:pct(m.traffic, total.traffic), sub:`${m.count} bài · ${m.leads} lead`}));
     const missing = MANAGERS.filter(m=>!R.postsByManager.some(x=>x.nhanSu===m));
-    return `<h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${R.period.label})</span></h3>
+    return `<h3>Theo quản lý <span class="alert-tag warn">Cố định kỳ ${R.period.label}</span> <span class="hint">(Người giao)</span></h3>
       ${rankList(rows, {suffix:' traffic'})}
       ${missing.length?`<div class="hint" style="margin-top:8px;">${missing.map(escapeHtml).join(', ')}: không phụ trách bài nào trong kỳ này.</div>`:''}
       ${insightList([
@@ -299,14 +305,14 @@ function renderManagerPanel(manager){
 
   const mine = POSTS92.filter(p=>p.nhanSu===manager);
   if(!mine.length){
-    return `<h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${R.period.label})</span></h3>
+    return `<h3>Theo quản lý <span class="alert-tag warn">Cố định kỳ ${R.period.label}</span> <span class="hint">(Người giao)</span></h3>
       <div class="insight-list"><div class="insight-row info"><div class="insight-icon">i</div><div class="insight-body"><span class="insight-tag">Không có dữ liệu·</span><b>${escapeHtml(manager)}</b> không phụ trách bài nào trong kỳ ${R.period.label} (file thật không có bài nào gán cho người này ở kỳ này).</div></div></div>`;
   }
   const sumTraffic = mine.reduce((s,p)=>s+(p.traffic||0),0);
   const sumLeads = mine.reduce((s,p)=>s+(p.leads||0),0);
   const sumGross = mine.reduce((s,p)=>s+(p.gross||0),0);
   const sumDon = mine.reduce((s,p)=>s+(p.don||0),0);
-  return `<h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${R.period.label})</span></h3>
+  return `<h3>Theo quản lý <span class="alert-tag warn">Cố định kỳ ${R.period.label}</span> <span class="hint">(Người giao)</span></h3>
     ${statRow(
       statCard({label:'SỐ BÀI', value:mine.length, noCompare:true, cls:'accent', icon:iconDoc(), caption:`${pct(mine.length,total.count).toFixed(1)}% tổng ${total.count} bài`}) +
       statCard({label:'TRAFFIC', value:sumTraffic, noCompare:true, cls:'st-assigned', icon:iconTraffic(), caption:`${pct(sumTraffic,total.traffic).toFixed(1)}% tổng traffic`}) +
@@ -342,11 +348,6 @@ function onManagerChange(el){
    ============================================================ */
 function renderSeoReportV12(){
   return `
-  <div class="real-data-box">
-    <div class="real-data-title">✓ Số liệu thật 100%</div>
-    <div class="real-data-line">Trích trực tiếp từ file <b>"[DATA] BÁO CÁO CONTENT SEO – FPT.VN"</b> anh gửi lại (đã sửa cột "Người giao") — kỳ <b>${R.period.label}</b> so với kỳ <b>${R.prevPeriod.label}</b>. Bộ lọc kỳ phía dưới đã mở thêm 3 kỳ mới có số liệu thật: 29/11–05/12, Tháng 10 &amp; Tháng 11/2026. Chọn quản lý để lọc toàn bộ mục "Theo quản lý" và mục 1-5 bên dưới theo người đó.</div>
-  </div>
-
   ${renderFilterBar()}
 
   <div class="hero-news" id="heroNewsWrap">${renderHeroNews(selectedPeriodCode)}</div>
@@ -385,7 +386,7 @@ function renderSection1Posts(manager){
   if(!manager){
     const byGroup = R.postsByGroup.slice().sort((a,b)=>b.traffic-a.traffic);
     return `<div class="section-block">
-      <h3>1. Bài viết trong kỳ <span class="hint">(bài đã đăng trong kỳ ${R.period.from}–${R.period.to} — toàn bộ thuộc Trang tin tức)</span></h3>
+      <h3>1. Bài viết trong kỳ <span class="alert-tag warn">Cố định kỳ ${R.period.from}–${R.period.to}</span> <span class="hint">(toàn bộ thuộc Trang tin tức)</span></h3>
       ${statRow(
         statCard({label:'SỐ BÀI ĐĂNG', value:R.posts.cur.count, cur:R.posts.cur.count, prev:R.posts.prev.count, cls:'accent', icon:iconDoc()}) +
         statCard({label:'NEW', value:R.posts.cur.new, cur:R.posts.cur.new, prev:R.posts.prev.new, cls:'st-assigned', icon:iconDoc()}) +
