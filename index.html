@@ -1313,8 +1313,39 @@ function navItemsFor(role){
 }
 function iconSeo(){ return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>`; }
 function renderSeoReportEmbed(){
-  return `<iframe src="/bao-cao-content-seo/" title="Báo cáo Content SEO" style="width:100%;min-height:calc(100vh - 210px);border:none;border-radius:16px;background:#fff;display:block;"></iframe>`;
+  // Chỉ render 1 ô placeholder rỗng để định vị trí/kích thước — iframe thật
+  // KHÔNG nằm trong chuỗi HTML này (sẽ bị app.innerHTML xoá-vẽ-lại mỗi lần
+  // render(), làm iframe load lại liên tục -> giật/trắng trang). iframe thật
+  // là 1 node sống bên ngoài #app, được đồng bộ vị trí bởi seoReportPortal()
+  // ở dưới (IIFE ngay sau navItemsFor), không bị tạo lại khi render() chạy.
+  return `<div id="seoReportSlot" style="min-height:calc(100vh - 210px);"></div>`;
 }
+(function seoReportPortal(){
+  let frame = null;
+  function ensureFrame(){
+    if(frame) return frame;
+    frame = document.createElement('iframe');
+    frame.src = '/bao-cao-content-seo/';
+    frame.title = 'Báo cáo Content SEO';
+    frame.style.cssText = 'position:fixed; border:none; background:#fff; border-radius:16px; z-index:40; display:none;';
+    document.body.appendChild(frame);
+    return frame;
+  }
+  function sync(){
+    const slot = document.getElementById('seoReportSlot');
+    if(slot){
+      const f = ensureFrame();
+      const r = slot.getBoundingClientRect();
+      f.style.display = 'block';
+      f.style.top = r.top+'px'; f.style.left = r.left+'px';
+      f.style.width = r.width+'px'; f.style.height = r.height+'px';
+    } else if(frame){
+      frame.style.display = 'none';
+    }
+    requestAnimationFrame(sync);
+  }
+  requestAnimationFrame(sync);
+})();
 function iconTasks(){ return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="15" width="7" height="7" rx="1.5"/><rect x="14" y="15" width="7" height="7" rx="1.5"/></svg>`; }
 function iconCalendar(){ return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>`; }
 function iconReports(){ return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>`; }
