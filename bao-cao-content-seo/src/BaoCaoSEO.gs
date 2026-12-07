@@ -1,7 +1,7 @@
 /**
  * ============================================================
  *  FILE DATA — BÁO CÁO CONTENT SEO FPT.VN
- *  Phiên bản 1.11 — 07/12/2026 (lịch sử bên dưới)
+ *  Phiên bản 1.12 — 07/12/2026 (lịch sử bên dưới)
  *   - 1.1: bỏ cảnh báo giới hạn 1.000 dòng GSC (dùng Search Analytics for Sheets)
  *   - 1.2: lưu bản sao các tab RAW mỗi kỳ ra file riêng trên Drive; LS_BAI lưu thêm Hạng trước Audit, Δ hạng, Cảnh báo theo từng kỳ
  *   - 1.3: KW follow lấy hạng từ Spin editor (tab RAW_SPIN, lấy lần check cuối trong kỳ); bài Ahrefs chưa ghi nhận = "Chưa có dữ liệu"
@@ -25,10 +25,13 @@
  *   - 1.11: rule lấy bài đăng mới: cột URL xuất bản CÓ LINK + cột Ngày xuất bản có giá trị → lấy.
  *          Bỏ lọc Trạng thái và bỏ điều kiện URL chứa "fpt.vn"; ô URL là chữ gắn link thì lấy link;
  *          URL dạng /duong-dan tự thêm fpt.vn; đọc thêm ngày dạng số và yyyy/MM/dd
+ *   - 1.12: ♻️ Chạy lại kỳ từ bản lưu RAW — tick chọn kỳ, script đọc file RAW đã lưu trên Drive và chạy lại
+ *          (từ cũ tới mới), KHÔNG đụng vào các tab RAW đang dán trong file data
  *
  *  Menu "📊 Báo cáo SEO":
  *   🔄 Cập nhật kỳ              → tự nhận kỳ từ Power BI, kéo bài từ file plan, khớp số liệu, ghi lịch sử
  *   🧩 Cập nhật lẻ (chọn phần)  → chỉ ghi đè phần được tick của 1 kỳ đã có (kỳ theo CONFIG)
+ *   ♻️ Chạy lại kỳ từ bản lưu RAW → chạy lại 1 hoặc nhiều kỳ cũ bằng file RAW đã lưu trên Drive
  *   🔍 Kiểm tra RAW             → báo tab RAW thiếu / sai kỳ / sai file
  *   📈 Làm mới TONG_HOP         → dựng lại bảng ngang theo kỳ
  *   ⚙️ Thiết lập file           → tạo / chuẩn hóa tab, cấu hình, định dạng (chạy lại an toàn)
@@ -123,6 +126,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('📊 Báo cáo SEO')
     .addItem('🔄 Cập nhật kỳ', 'capNhatKy')
     .addItem('🧩 Cập nhật lẻ (chọn phần)', 'moCapNhatLe')
+    .addItem('♻️ Chạy lại kỳ từ bản lưu RAW', 'moChayLai')
     .addItem('🔍 Kiểm tra RAW', 'kiemTraRaw')
     .addItem('📈 Làm mới TONG_HOP', 'lamMoiTongHop')
     .addSeparator()
@@ -480,7 +484,8 @@ function capNhatKy() {
 }
 
 /** Phần lõi của Cập nhật kỳ (không dùng hộp thoại) — dùng cho cả chạy tay và chạy tự động */
-function doUpdate_(p, chk, t0) {
+function doUpdate_(p, chk, t0, opts) {
+  opts = opts || {}; // { archiveUrl, noTongHop } — dùng khi chạy lại từ bản lưu RAW
   const cfg = readCfg_();
     // ---- Đọc file plan ----
     toast_('Đang đọc file plan…', 'Báo cáo SEO', 30);
@@ -568,7 +573,8 @@ function doUpdate_(p, chk, t0) {
     // ---- Lưu bản sao RAW ra Drive ----
     toast_('Đang lưu bản sao RAW ra Drive…', 'Báo cáo SEO', 30);
     let archiveUrl = '', archiveErr = '';
-    try { archiveUrl = archiveRaw_(p, now); } catch (e) { archiveErr = String(e && e.message ? e.message : e); }
+    if (opts.archiveUrl) archiveUrl = opts.archiveUrl; // chạy lại từ bản lưu: giữ nguyên file lưu, không chép đè
+    else { try { archiveUrl = archiveRaw_(p, now); } catch (e) { archiveErr = String(e && e.message ? e.message : e); } }
     tongRows.forEach((r) => { r.push(archiveUrl); r.push(cfg.ahDate); });
 
     // ---- LS_TONG ----
@@ -576,7 +582,7 @@ function doUpdate_(p, chk, t0) {
 
     // ---- TONG_HOP ----
     let thErr = '';
-    try { buildTongHop_(); } catch (e) { thErr = String(e && e.message ? e.message : e); }
+    if (!opts.noTongHop) { try { buildTongHop_(); } catch (e) { thErr = String(e && e.message ? e.message : e); } }
 
     // ---- LOG ----
     const inPeriod = ev.filter((e) => e.date >= p.start && e.date <= p.end);
@@ -592,11 +598,11 @@ function doUpdate_(p, chk, t0) {
     if (noData.length) logs.push([now, p.type, p.code, 'Bài đăng trong kỳ chưa có số liệu', noData.length + ' bài: ' + noData.slice(0, 50).map((e) => e.url).join(' | ')]);
     if (skipped.length) logs.push([now, p.type, p.code, 'Bỏ qua nguồn', skipped.join(' + ') + ' — chờ bổ sung bằng 🧩 Cập nhật lẻ']);
     chk.warns.forEach((w) => logs.push([now, p.type, p.code, 'Cảnh báo RAW', w]));
-    logs.push([now, p.type, p.code, archiveUrl ? 'Lưu RAW gốc' : 'LỖI lưu RAW gốc', archiveUrl || archiveErr]);
+    logs.push([now, p.type, p.code, opts.archiveUrl ? 'Chạy lại từ bản lưu RAW' : (archiveUrl ? 'Lưu RAW gốc' : 'LỖI lưu RAW gốc'), archiveUrl || archiveErr]);
     if (!baiUpdated) logs.push([now, p.type, p.code, 'Nhập bù kỳ cũ', 'BAI_DANG giữ kỳ mới nhất (đến ' + vn_(latestOther) + '). Nên chạy lại kỳ mới nhất để cập nhật Hạng trước Audit.']);
     if (thErr) logs.push([now, p.type, p.code, 'LỖI TONG_HOP', thErr]);
     appendRows_(SH.LOG, H_LOG, logs);
-    clearRunDates_(); // kỳ sau bắt buộc nhập lại ngày GSC + Ahrefs
+    if (!opts.archiveUrl) clearRunDates_(); // kỳ sau bắt buộc nhập lại ngày GSC + Ahrefs
 
     return { title: '✅ Đã cập nhật ' + p.label, text:
       (skipped.length ? '• ⚠️ BỎ QUA ' + skipped.join(' + ') + ' kỳ này — ô tô cam ở TONG_HOP. Có dữ liệu thì 🧩 Cập nhật lẻ để bổ sung.\n' : '') +
@@ -810,6 +816,151 @@ function capNhatLe(parts) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// =====================================================================
+//  ♻️ CHẠY LẠI KỲ TỪ BẢN LƯU RAW
+// =====================================================================
+let RAW_SRC = null;    // { tabs: {tên tab: values}, gsc: {from,to}, ahDate } — khi có, mọi hàm đọc RAW lấy từ đây
+let PLAN_CACHE = null; // file plan đọc 1 lần cho cả lượt chạy lại
+const RERUN_MAX_MS = 270000; // dừng nhận kỳ mới sau 4,5 phút (Apps Script giới hạn 6 phút / lần chạy)
+
+/** Danh sách file lưu trữ RAW trong thư mục ARCHIVE_FOLDER, sắp Tuần trước Tháng, cũ → mới */
+function listArchives_() {
+  const ss = SpreadsheetApp.getActive();
+  const it = archiveFolder_(ss).getFiles();
+  const out = [], seen = {};
+  while (it.hasNext()) {
+    const f = it.next();
+    const m = f.getName().match(/^RAW ((W)(\d{4}-\d{2}-\d{2})|(M)(\d{4}-\d{2})) — /);
+    if (!m || seen[m[1]]) continue;
+    if (f.getMimeType() !== MimeType.GOOGLE_SHEETS) continue;
+    seen[m[1]] = 1;
+    const p = m[2] ? period_('Tuần', m[3]) : period_('Tháng', m[5] + '-01');
+    if (p.code !== m[1]) continue;
+    out.push({ code: p.code, type: p.type, start: p.start, label: p.label, id: f.getId(), url: f.getUrl(), exists: periodExists_(p) });
+  }
+  return out.sort((a, b) => (a.type !== b.type ? (a.type === 'Tuần' ? -1 : 1) : (a.start < b.start ? -1 : 1)));
+}
+
+function moChayLai() {
+  const ui = SpreadsheetApp.getUi();
+  let list;
+  try { list = listArchives_(); } catch (e) { ui.alert('❌ Không đọc được thư mục "' + ARCHIVE_FOLDER + '": ' + (e.message || e)); return; }
+  if (!list.length) { ui.alert('Chưa có file RAW nào trong thư mục "' + ARCHIVE_FOLDER + '".'); return; }
+  const esc = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  let lastType = '';
+  const items = list.map((x) => {
+    const head = x.type !== lastType ? '<div style="font-weight:bold;margin:10px 0 4px">' + (x.type === 'Tuần' ? 'THEO TUẦN' : 'THEO THÁNG') + '</div>' : '';
+    lastType = x.type;
+    return head + '<label style="display:block;padding:3px 0"><input type="checkbox" name="pc" value="' + esc(x.code) + '" checked> ' +
+      esc(x.label) + (x.exists ? '' : ' <span style="color:#C62142">(chưa có trong LS_TONG)</span>') + '</label>';
+  }).join('');
+  const html =
+    '<div style="font-family:Arial,sans-serif;font-size:13px;color:#2B1B08">' +
+    '<div style="padding:10px 12px;border-radius:10px;background:#FFF3CC;margin-bottom:10px">Script đọc file RAW đã lưu của từng kỳ và chạy lại như 🔄 Cập nhật kỳ, ' +
+    'theo thứ tự <b>cũ → mới</b>. Các tab RAW đang dán trong file này <b>không bị đụng tới</b>.<br>' +
+    'Nên tick luôn kỳ mới nhất để BAI_DANG lấy danh sách bài mới nhất. Mỗi kỳ mất khoảng 20–60 giây; quá 4,5 phút script tự dừng và báo kỳ còn lại.</div>' +
+    '<div style="margin-bottom:6px"><a href="#" id="all">Chọn hết</a> · <a href="#" id="none">Bỏ chọn hết</a></div>' +
+    '<div style="max-height:250px;overflow:auto;border:1px solid #EAD6A0;border-radius:8px;padding:4px 10px">' + items + '</div>' +
+    '<div style="margin-top:12px"><button id="go" style="background:#FFC700;border:1px solid #C98600;border-radius:999px;padding:8px 18px;font-weight:bold;cursor:pointer">Chạy lại</button> ' +
+    '<button onclick="google.script.host.close()" style="background:#fff;border:1px solid #EAD6A0;border-radius:999px;padding:8px 14px;cursor:pointer">Đóng</button></div>' +
+    '<pre id="out" style="white-space:pre-wrap;font-family:Arial,sans-serif;font-size:12px;margin-top:12px"></pre>' +
+    '<script>' +
+    'function setAll(v){[].slice.call(document.querySelectorAll("input[name=pc]")).forEach(function(x){x.checked=v;});}' +
+    'document.getElementById("all").onclick=function(e){e.preventDefault();setAll(true);};' +
+    'document.getElementById("none").onclick=function(e){e.preventDefault();setAll(false);};' +
+    'document.getElementById("go").onclick=function(){' +
+    ' var v=[].slice.call(document.querySelectorAll("input[name=pc]:checked")).map(function(x){return x.value;});' +
+    ' var out=document.getElementById("out"); if(!v.length){out.textContent="Chưa chọn kỳ nào.";return;}' +
+    ' this.disabled=true; out.textContent="Đang chạy lại "+v.length+" kỳ… (đừng đóng hộp thoại)";' +
+    ' google.script.run.withSuccessHandler(function(m){out.textContent=m;document.getElementById("go").disabled=false;})' +
+    '  .withFailureHandler(function(e){out.textContent="❌ "+(e&&e.message?e.message:e);document.getElementById("go").disabled=false;})' +
+    '  .chayLaiTuLuu(v);};' +
+    '</script></div>';
+  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(560).setHeight(560), '♻️ Chạy lại kỳ từ bản lưu RAW');
+}
+
+/** Chạy lại các kỳ được chọn từ file RAW đã lưu. codes = ['W2026-11-22', 'M2026-11', …] */
+function chayLaiTuLuu(codes) {
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(5000)) throw new Error('Script đang chạy ở nơi khác, thử lại sau ít phút.');
+  const t0 = Date.now();
+  const done = [], failed = [], left = [];
+  try {
+    const want = {}; codes.forEach((c) => { want[c] = 1; });
+    const list = listArchives_().filter((x) => want[x.code]); // đã sắp Tuần trước, cũ → mới
+    PLAN_CACHE = readPlan_(readCfg_());
+    const ahFromLs = readAhDatesFromLsTong_();
+    list.forEach((x) => {
+      if (Date.now() - t0 > RERUN_MAX_MS) { left.push(x.label); return; }
+      try {
+        RAW_SRC = loadArchive_(x, ahFromLs);
+        const det = detectPeriod_();
+        if (!det.ok) throw new Error(det.error);
+        if (det.p.code !== x.code) throw new Error('file Power BI trong bản lưu là ' + det.p.label + ', khác tên file.');
+        const chk = checkRaw_(det.p);
+        if (chk.errors.length) throw new Error(chk.errors.join(' | '));
+        doUpdate_(det.p, chk, Date.now(), { archiveUrl: x.url, noTongHop: true });
+        done.push(x.label + (chk.skipGsc || chk.skipAh ? ' (bỏ qua ' + [chk.skipGsc ? 'GSC' : '', chk.skipAh ? 'Ahrefs' : ''].filter(String).join(' + ') + ')' : ''));
+      } catch (e) {
+        failed.push(x.label + ': ' + (e && e.message ? e.message : e));
+      } finally {
+        RAW_SRC = null;
+      }
+    });
+    let thErr = '';
+    try { buildTongHop_(); } catch (e) { thErr = String(e.message || e); }
+    const now = Utilities.formatDate(new Date(), tz_(), 'dd/MM/yyyy HH:mm');
+    const secs = Math.round((Date.now() - t0) / 1000);
+    appendRows_(SH.LOG, H_LOG, [[now, '', '', '♻️ Chạy lại từ bản lưu RAW',
+      'Xong ' + done.length + ' · Lỗi ' + failed.length + ' · Chưa chạy ' + left.length + ' · ' + secs + ' giây' + (failed.length ? ' · ' + failed.join(' || ') : '')]]);
+    return (failed.length || left.length ? '⚠️' : '✅') + ' Chạy lại xong ' + done.length + '/' + list.length + ' kỳ (' + secs + ' giây)\n' +
+      (done.length ? '\nĐÃ CHẠY LẠI:\n• ' + done.join('\n• ') + '\n' : '') +
+      (failed.length ? '\nLỖI (kỳ này giữ nguyên số cũ):\n• ' + failed.join('\n• ') + '\n' : '') +
+      (left.length ? '\nCHƯA CHẠY (hết giờ) — bấm Chạy lại lần nữa, chỉ tick các kỳ này:\n• ' + left.join('\n• ') + '\n' : '') +
+      (thErr ? '\nLỖI TONG_HOP: ' + thErr : '\nTONG_HOP đã làm mới.');
+  } finally {
+    RAW_SRC = null; PLAN_CACHE = null;
+    lock.releaseLock();
+  }
+}
+
+/** Đọc file lưu trữ của 1 kỳ → { tabs, gsc, ahDate } */
+function loadArchive_(x, ahFromLs) {
+  const src = SpreadsheetApp.openById(x.id);
+  const tabs = {};
+  [SH.GSC, SH.LEADS, SH.GROSS, SH.ONLINE, SH.AHREFS, SH.SPIN].forEach((n) => {
+    const sh = src.getSheetByName(n);
+    tabs[n] = sh && sh.getLastRow() > 0 ? sh.getDataRange().getValues() : null;
+  });
+  // Ngày GSC: ô I1:I2 trong tab RAW_GSC đã lưu (luôn mới nhất, kể cả sau Cập nhật lẻ); không có thì đọc INFO
+  let gsc = { from: '', to: '' };
+  const g = tabs[SH.GSC];
+  if (g && g.length >= 2) gsc = { from: ymdOf_((g[0] || [])[8]), to: ymdOf_((g[1] || [])[8]) };
+  const info = {};
+  const inf = src.getSheetByName('INFO');
+  if (inf && inf.getLastRow() > 0) inf.getRange(1, 1, inf.getLastRow(), 2).getValues().forEach((r) => { info[String(r[0]).trim()] = r[1]; });
+  if (!gsc.from && info['Khoảng ngày GSC']) {
+    const m = String(info['Khoảng ngày GSC']).match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*→\s*(\d{1,2}\/\d{1,2}\/\d{4})/);
+    if (m) gsc = { from: ymdOf_(m[1]), to: ymdOf_(m[2]) };
+  }
+  // Ngày Ahrefs: LS_TONG của kỳ (đúng cả sau Cập nhật lẻ) → INFO
+  let ahDate = ahFromLs[x.code] || ymdOf_(info['Ngày export Ahrefs']) || '';
+  const ahHasData = tabs[SH.AHREFS] && tabs[SH.AHREFS].some((r) => r.some((c) => String(c).trim() !== ''));
+  if (ahHasData && !ahDate) ahDate = period_(x.type, x.start).end; // bản lưu cũ chưa ghi ngày export
+  return { tabs: tabs, gsc: gsc, ahDate: ahDate };
+}
+
+/** Mã kỳ → Ngày export Ahrefs (dòng Toàn website của LS_TONG) */
+function readAhDatesFromLsTong_() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(SH.LSTONG);
+  const out = {};
+  if (!sh || sh.getLastRow() < 2) return out;
+  sh.getRange(2, 1, sh.getLastRow() - 1, H_LSTONG.length).getValues().forEach((r) => {
+    if (r[4] === 'Toàn website' && r[16] !== '') out[r[1]] = ymdOf_(r[16]);
+  });
+  return out;
 }
 
 /** Lần đăng gần nhất (tới ngày `end`) của mỗi khóa bài, lấy từ BAI_DANG */
@@ -1074,6 +1225,7 @@ function archiveFolder_(ss) {
 //  ĐỌC FILE PLAN
 // =====================================================================
 function readPlan_(cfg) {
+  if (PLAN_CACHE) return PLAN_CACHE; // chạy lại nhiều kỳ: đọc file plan 1 lần
   let src;
   try { src = SpreadsheetApp.openById(cfg.planId); }
   catch (e) { throw new Error('Không mở được file plan (ID: ' + cfg.planId + '). Kiểm tra ID ở CONFIG và quyền truy cập của tài khoản đang chạy script.'); }
@@ -1129,6 +1281,11 @@ function readPlan_(cfg) {
 //  ĐỌC TAB RAW
 // =====================================================================
 function rawValues_(name) {
+  if (RAW_SRC) { // đang chạy lại từ bản lưu RAW
+    const a = RAW_SRC.tabs[name];
+    if (!a || !a.length || String(a[0][0]).indexOf('(Dán dữ liệu') === 0) return null;
+    return a;
+  }
   const sh = SpreadsheetApp.getActive().getSheetByName(name);
   if (!sh || sh.getLastRow() === 0) return null;
   const v = sh.getDataRange().getValues();
@@ -1359,7 +1516,7 @@ function readCfg_() {
     news: String(m[K.NEWS] || '/tin-tuc/').trim().toLowerCase(),
     ovWeb: ov(m[K.OV_WEB]), ovNews: ov(m[K.OV_NEWS]),
     ahLag: num_(firstDef_(m[K.AH_LAG], m[K.SPIN_LAG], m[K.SPIN_LAG_OLD], 3)),
-    ahDate: ymdOf_(m[K.AH_DATE])
+    ahDate: RAW_SRC ? RAW_SRC.ahDate : ymdOf_(m[K.AH_DATE])
   };
 }
 
@@ -1392,6 +1549,7 @@ function setCfgPeriod_(p) {
 }
 
 function readGscDates_() {
+  if (RAW_SRC) return RAW_SRC.gsc;
   const sh = SpreadsheetApp.getActive().getSheetByName(SH.GSC);
   if (!sh) return { from: '', to: '' };
   return { from: ymdOf_(sh.getRange(GSC_DATE.from).getValue()), to: ymdOf_(sh.getRange(GSC_DATE.to).getValue()) };

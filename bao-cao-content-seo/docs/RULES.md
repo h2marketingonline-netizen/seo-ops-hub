@@ -1,6 +1,6 @@
 # Quy tắc tính
 
-Mọi quy tắc script đang áp dụng (phiên bản 1.11). Đổi quy tắc thì sửa cả file này.
+Mọi quy tắc script đang áp dụng (phiên bản 1.12). Đổi quy tắc thì sửa cả file này.
 
 ## 1. Kỳ báo cáo
 

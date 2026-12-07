@@ -8,6 +8,15 @@ Từ bản 1.5 script tự nhận kỳ và chặn file lệch kỳ, nên khó x�
 2. Nhập ngày GSC (`RAW_GSC` I1:I2) và Ngày export Ahrefs (`CONFIG`).
 3. **🔄 Cập nhật kỳ** → kỳ đó được ghi đè bằng số đúng; file RAW lưu trữ của kỳ cũng được thay.
 
+## Đổi rule / sửa file plan → tính lại các kỳ cũ
+
+1. Menu **♻️ Chạy lại kỳ từ bản lưu RAW**.
+2. Tick các kỳ cần tính lại (mặc định tick hết; nên giữ kỳ mới nhất) → **Chạy lại**.
+3. Script đọc file RAW đã lưu của từng kỳ trong thư mục "RAW ARCHIVE - Báo cáo SEO", chạy từ cũ → mới. Các tab RAW đang dán trong file data **không bị đụng**.
+4. Báo "CHƯA CHẠY (hết giờ)" → bấm Chạy lại lần nữa, chỉ tick các kỳ còn lại. Báo "LỖI" → kỳ đó giữ số cũ, xem lý do trong hộp thoại / LOG.
+
+Ngày GSC lấy từ ô I1:I2 trong bản lưu; ngày Ahrefs lấy từ LS_TONG của kỳ (đúng cả sau Cập nhật lẻ).
+
 ## Nhập bù kỳ cũ
 
 1. Dán bộ file của kỳ cũ → **🔄 Cập nhật kỳ** (kỳ tự nhận từ Power BI).

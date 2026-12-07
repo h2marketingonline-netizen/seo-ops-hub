@@ -1,6 +1,6 @@
 # Cấu trúc dữ liệu (15 tab)
 
-Phiên bản 1.11. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, không sửa tay (tab bị khóa ở chế độ cảnh báo).
+Phiên bản 1.12. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, không sửa tay (tab bị khóa ở chế độ cảnh báo).
 
 ## Tổng quan
 

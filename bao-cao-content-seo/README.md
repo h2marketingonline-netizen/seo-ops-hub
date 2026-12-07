@@ -3,7 +3,7 @@
 Google Sheet + Apps Script tổng hợp số liệu Content SEO của fpt.vn theo **tuần (CN → T7)** và **tháng**: bài đăng, traffic, leads / gross / đơn online, ranking (Ahrefs) và bộ từ khóa follow (Spin editor). Đây là nguồn dữ liệu cho trang báo cáo Content SEO.
 
 - **File data:** `[DATA] BÁO CÁO CONTENT SEO - FPT.VN` (Google Sheet)
-- **Script:** [`src/BaoCaoSEO.gs`](src/BaoCaoSEO.gs) — phiên bản 1.11
+- **Script:** [`src/BaoCaoSEO.gs`](src/BaoCaoSEO.gs) — phiên bản 1.12
 - **Người phụ trách:** Huỳnh Hà
 
 | Tài liệu | Dành cho | Nội dung |
@@ -67,6 +67,7 @@ Chạy xong: ô ngày GSC và ngày Ahrefs tự xóa (kỳ sau bắt buộc nh�
 | Menu | Dùng khi |
 |---|---|
 | 🔄 Cập nhật kỳ | Cập nhật đầy đủ 1 kỳ (kỳ tự nhận từ Power BI) |
+| ♻️ Chạy lại kỳ từ bản lưu RAW | Chạy lại 1 hoặc nhiều kỳ cũ bằng file RAW đã lưu trên Drive (khi đổi rule, sửa file plan…). Không cần dán lại gì |
 | 🧩 Cập nhật lẻ (chọn phần) | Chỉ sửa 1 hoặc vài phần (Spin / GSC / Leads / Gross / Đơn / Ahrefs) của 1 kỳ **đã có**; kỳ chọn ở CONFIG |
 | 🔍 Kiểm tra RAW | Xem trước RAW đã đủ / đúng kỳ chưa, không ghi gì |
 | 📈 Làm mới TONG_HOP | Dựng lại bảng ngang |

@@ -4,6 +4,7 @@ Ghi chú thay đổi của `src/BaoCaoSEO.gs`. Cột **Thiết lập lại** = c
 
 | Phiên bản | Ngày | Thay đổi | Thiết lập lại |
 |---|---|---|---|
+| 1.12 | 07/12/2026 | Menu **♻️ Chạy lại kỳ từ bản lưu RAW**: tick chọn kỳ, script đọc file RAW đã lưu trên Drive và chạy lại từ cũ → mới; không đụng tab RAW đang dán; file plan đọc 1 lần; quá 4,5 phút tự dừng và báo kỳ còn lại | Không (tải lại file để hiện menu) |
 | 1.11 | 07/12/2026 | Rule lấy bài đăng mới: **cột URL xuất bản có link + Ngày xuất bản có giá trị** là lấy. Bỏ lọc Trạng thái và điều kiện URL chứa "fpt.vn"; ô URL là chữ gắn link thì lấy link; URL dạng `/…` tự thêm `fpt.vn`; đọc thêm ngày dạng số và `yyyy/MM/dd` | Không |
 | 1.10 | 07/12/2026 | Được **bỏ qua GSC và/hoặc Ahrefs** khi chưa có dữ liệu: xóa trắng tab RAW + để trống ô ngày → vẫn chạy, số của nguồn đó để trống, ô ở TONG_HOP tô cam + ghi chú. Bổ sung sau bằng 🧩 Cập nhật lẻ. Tab RAW còn dữ liệu cũ mà ô ngày trống vẫn bị chặn | Không bắt buộc (chạy lại để cập nhật ghi chú ô ngày + tab HUONG_DAN) |
 | 1.9.1 | 04/12/2026 | Tách phần lõi Cập nhật kỳ thành `doUpdate_()`. Không đổi chức năng | Không |

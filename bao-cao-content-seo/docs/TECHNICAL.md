@@ -37,6 +37,11 @@ capNhatKy()                       (UI: khóa, hỏi xác nhận)
 `moCapNhatLe()` mở HtmlService dialog → `capNhatLe(parts)` (gọi qua `google.script.run`).
 Kỳ từ CONFIG, kỳ phải tồn tại (`periodExists_`). Chỉ parse nguồn được tick, sửa tại chỗ các cột tương ứng trong `LS_BAI` / `LS_TONG`, tính lại cảnh báo bằng `evalEvent_()` với sự kiện từ `latestEvents_()`; Spin → `buildKwRows_()`; sau đó `refreshBaiDangFromLs_()`, `archiveTabs_()`, `buildTongHop_()`.
 
+## Luồng ♻️ Chạy lại từ bản lưu (1.12)
+
+`moChayLai` (hộp thoại) → `chayLaiTuLuu(codes)`: `listArchives_` → `PLAN_CACHE = readPlan_` → mỗi kỳ: `RAW_SRC = loadArchive_()` → `detectPeriod_` → `checkRaw_` → `doUpdate_(p, chk, t, { archiveUrl, noTongHop })` → cuối cùng `buildTongHop_` 1 lần.
+Khi `RAW_SRC` khác null, `rawValues_`, `readGscDates_`, `readCfg_().ahDate` đọc từ bản lưu thay vì sheet. `doUpdate_` với `archiveUrl` thì không chép đè file lưu và không xóa ô ngày. Giới hạn `RERUN_MAX_MS` = 270 giây.
+
 ## Danh sách hàm
 
 | Nhóm | Hàm |
