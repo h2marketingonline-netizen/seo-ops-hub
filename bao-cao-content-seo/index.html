@@ -772,6 +772,158 @@
     border-radius:6px; padding:2px 6px;
   }
 </style>
+<style>
+/* ===== CSS component thật của report (insight/rank-list/hero-news/posts-table/...) ===== */
+
+
+/* ============================================================
+   Stat card: dùng ĐÚNG class thật của app (.stat-row.stat-row-pipeline,
+   .stat-card, .stat-icon) — nền màu phẳng theo từng token --st-*/--accent,
+   viền 2.5px, lớp gloss chéo (::before) — y hệt trang Quản lý Task.
+   Chỉ bổ sung rule còn thiếu cho token "accent" (app vốn chỉ wire sẵn
+   cho --st-* + --neutral/--danger qua :has(), chưa có accent).
+   ============================================================ */
+.stat-row-pipeline .stat-card:has(.value.accent){ background:var(--accent-soft); border-color:var(--accent-border); }
+.stat-row-pipeline .stat-card:has(.value.accent) .stat-icon{ color:var(--accent-strong); }
+.stat-row-pipeline .stat-card .stat-body{ min-width:0; }
+.stat-row-pipeline .stat-card .label{ white-space:nowrap; }
+.stat-caption{ font-size:11px; color:var(--ink-faint); margin-top:1px; }
+.stat-caption b{ color:var(--ink-muted); font-weight:700; }
+
+/* khối hero: badge + tiêu đề */
+.hero-news{
+  background:var(--surface); border:1.5px solid var(--accent-strong); border-radius:var(--radius);
+  padding:22px 24px; margin-bottom:22px;
+}
+.hero-news-badge{
+  display:inline-block; background:var(--accent-strong); color:#fff; font-size:11px; font-weight:800;
+  letter-spacing:.4px; padding:4px 11px; border-radius:999px; margin-bottom:8px;
+}
+.hero-news-title{ font-family:'Archivo',sans-serif; font-weight:800; font-size:22px; color:var(--ink); margin-bottom:16px; }
+.hero-split{ display:grid; grid-template-columns:1fr auto; gap:28px; align-items:center; margin-top:18px; }
+@media (max-width:900px){ .hero-split{ grid-template-columns:1fr; } }
+
+/* ============================================================
+   Clean ranked list — không track/gridline, chỉ số thứ tự + nhãn + giá trị.
+   Nhãn thường (không in đậm) — chỉ số liệu mới in đậm, tránh "cái gì cũng đậm".
+   ============================================================ */
+.rank-list{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); overflow:hidden;
+}
+.rank-list.scroll{ max-height:430px; overflow-y:auto; overflow-x:hidden; }
+.rank-row{
+  display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid var(--border);
+}
+.rank-row:last-child{ border-bottom:none; }
+.rank-row:nth-child(odd){ background:var(--surface-alt); }
+.rank-idx{
+  width:22px; height:22px; border-radius:50%; background:var(--accent-soft); color:var(--accent-ink);
+  font-size:11px; font-weight:800; display:flex; align-items:center; justify-content:center; flex:none;
+}
+.rank-label{ flex:1; font-size:12.5px; font-weight:400; color:var(--ink); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rank-sub{ font-size:11px; color:var(--ink-faint); font-weight:400; }
+.rank-val{ font-size:13px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; flex:none; text-align:right; }
+.rank-val-note{ font-size:10.5px; color:var(--ink-faint); font-weight:500; display:block; }
+
+/* clickable detail row variant (section 4) */
+.rank-detail{ border-bottom:1px solid var(--border); }
+.rank-detail:last-child{ border-bottom:none; }
+.rank-detail:nth-child(odd){ background:var(--surface-alt); }
+.rank-detail summary{ list-style:none; cursor:pointer; }
+.rank-detail summary::-webkit-details-marker{ display:none; }
+.rank-detail summary .rank-row{ border-bottom:none; background:transparent; }
+.rank-detail summary .rank-label{ font-weight:600; }
+.rank-detail summary .rank-idx::after{ content:'▸'; }
+.rank-detail summary .rank-idx{ background:none; color:var(--ink-faint); font-size:12px; }
+.rank-detail[open] summary .rank-idx{ color:var(--ink); }
+.rank-detail[open] summary .rank-idx::after{ content:'▾'; }
+.rank-detail .seo-posts-table.nested{ margin:0 16px 12px 46px; width:calc(100% - 62px); background:var(--surface-alt); border-radius:8px; }
+.rank-detail .seo-posts-table.nested th, .rank-detail .seo-posts-table.nested td{ padding:6px 10px; font-size:11.5px; }
+
+/* ============================================================
+   Insight list — "Điểm nổi bật / điểm nghẽn", dòng gọn + icon tròn nhỏ,
+   chia bằng hairline, không box
+   ============================================================ */
+.insight-list{ display:flex; flex-direction:column; margin-top:14px; }
+.insight-row{ display:flex; align-items:flex-start; gap:11px; padding:9px 2px; border-bottom:1px solid var(--border); }
+.insight-row:last-child{ border-bottom:none; }
+.insight-icon{
+  width:20px; height:20px; border-radius:50%; flex:none; margin-top:1px;
+  display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:800; color:#fff;
+}
+.insight-row.good .insight-icon{ background:var(--st-approved); }
+.insight-row.bad .insight-icon{ background:var(--st-fix); }
+.insight-row.info .insight-icon{ background:var(--ink-faint); }
+.insight-body{ font-size:12.5px; line-height:1.55; color:var(--ink); font-weight:400; }
+.insight-tag{ font-weight:700; margin-right:4px; }
+.insight-row.good .insight-tag{ color:var(--st-approved-border); }
+.insight-row.bad .insight-tag{ color:var(--st-fix-border); }
+.insight-row.info .insight-tag{ color:var(--ink-muted); }
+
+/* ============================================================
+   Section scaffolding
+   ============================================================ */
+.section-block{ margin-top:26px; }
+.section-block h3{ display:flex; align-items:center; gap:8px; }
+.section-block h3 .hint{ font-size:11.5px; font-weight:500; color:var(--ink-faint); }
+.subhead{ font-size:13px; font-weight:700; color:var(--ink-muted); letter-spacing:.1px; margin:18px 0 8px; }
+.conclusion-box{
+  background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+  padding:16px 18px; margin-top:24px;
+}
+.conclusion-title{ font-family:'Archivo',sans-serif; font-weight:700; font-size:13.5px; color:var(--ink); text-transform:uppercase; letter-spacing:.3px; margin-bottom:4px; }
+
+/* status pill counts (section 5 summary) */
+.status-chip-row{ display:flex; gap:10px; flex-wrap:wrap; margin:10px 0 16px; }
+.status-chip{
+  display:flex; align-items:center; gap:7px; padding:7px 13px; border-radius:999px; font-size:12px; font-weight:600;
+  background:var(--surface); border:1px solid var(--border);
+}
+.status-chip .dot{ width:9px; height:9px; border-radius:50%; flex:none; }
+.status-chip b{ font-weight:800; }
+.status-chip.bad .dot{ background:var(--st-fix); } .status-chip.bad b{ color:var(--st-fix-border); }
+.status-chip.good .dot{ background:var(--st-approved); } .status-chip.good b{ color:var(--st-approved-border); }
+.status-chip.neutral .dot{ background:var(--ink-faint); } .status-chip.neutral b{ color:var(--ink-muted); }
+
+/* ---------- Filters & table ---------- */
+.filter-row{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+.seo-filter{ padding:7px 13px; border-radius:999px; border:1px solid var(--border); font-size:12px; background:var(--surface); color:var(--ink); }
+.filter-count{ font-size:11.5px; color:var(--ink-faint); margin-left:auto; }
+.alert-tag{ display:inline-block; padding:3px 9px; border-radius:999px; font-size:10.5px; font-weight:700; white-space:nowrap; margin:1px 2px 1px 0; }
+.alert-tag.warn{ background:var(--st-progress-soft); color:var(--st-progress-border); }
+.alert-tag.bad{ background:var(--st-fix-soft); color:var(--st-fix-border); }
+.alert-tag.good{ background:var(--st-approved-soft); color:var(--st-approved-border); }
+.alert-tag.neutral{ background:var(--surface-alt); color:var(--ink-faint); }
+
+.posts-table-scroll{ max-height:460px; overflow-y:auto; overflow-x:auto; border:1px solid var(--border); border-radius:var(--radius-sm); }
+.posts-table-scroll .seo-posts-table{ margin-top:0; }
+.posts-table-scroll .seo-posts-table th{ position:sticky; top:0; background:var(--surface); z-index:1; }
+
+.seo-posts-table{ width:100%; border-collapse:collapse; font-size:12.5px; margin-top:4px; }
+.seo-posts-table th{ text-align:left; font-size:11px; font-weight:700; color:var(--ink-muted); text-transform:uppercase; letter-spacing:.2px; padding:8px 10px; border-bottom:2px solid var(--border); }
+.seo-posts-table td{ padding:8px 10px; border-bottom:1px solid var(--border); vertical-align:top; color:var(--ink); font-weight:400; }
+.seo-posts-table td.num{ text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+.post-title-cell{ max-width:260px; font-weight:400; }
+.post-url{ font-size:10.5px; color:var(--ink-faint); margin-top:2px; font-weight:400; }
+.seo-posts-table td.empty{ text-align:center; color:var(--ink-faint); padding:20px; }
+
+.kw-detail{ margin-top:10px; }
+.kw-detail summary{
+  list-style:none; cursor:pointer; font-size:12.5px; font-weight:700; color:var(--accent-ink);
+  background:var(--surface-alt); border:1px solid var(--border); border-radius:999px; padding:7px 14px; display:inline-flex; align-items:center; gap:6px;
+}
+.kw-detail summary::-webkit-details-marker{ display:none; }
+.kw-detail summary::before{ content:'▸'; font-size:10px; color:var(--ink-faint); }
+.kw-detail[open] summary::before{ content:'▾'; }
+.kw-detail .seo-posts-table{ margin-top:10px; max-height:420px; overflow-y:auto; display:block; }
+.kw-detail .seo-posts-table thead, .kw-detail .seo-posts-table tbody{ display:table; width:100%; table-layout:fixed; }
+.kw-detail td.up{ color:var(--st-approved-border); font-weight:700; }
+.kw-detail td.down{ color:var(--st-fix-border); font-weight:700; }
+.kw-detail td.flat{ color:var(--ink-faint); font-weight:400; }
+
+.source-note{ font-size:11px; color:var(--ink-faint); margin-top:18px; padding-top:12px; border-top:1px dashed var(--border); }
+
+</style>
 
 </head>
 <body>

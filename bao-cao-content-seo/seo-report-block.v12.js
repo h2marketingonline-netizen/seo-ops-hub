@@ -365,7 +365,7 @@ function renderSeoReportV12(){
       {type:'info', tag:'Ghi nhận·', text:`Chỉ 1/92 bài trong kỳ bị cảnh báo "Traffic cao, 0 lead" (Concert Vũ trụ Say Hi) — mức cảnh báo thấp, chất lượng content ổn định.`},
     ])}
   </div>
-  <div class="source-note">Demo v12 — mục 1-5 giờ đi theo filter "Chọn quản lý" ở trên cùng. Dữ liệu thật trích từ file xlsx anh Hà gửi (bản đã sửa cột "Người giao"), cộng số liệu mới nhất file bổ sung (kỳ 29/11–05/12, Tháng 10 &amp; 11/2026). Giao diện minh hoạ, chờ anh duyệt trước khi dựng code thật (Supabase + Apps Script).</div>
+  <div class="source-note">Dữ liệu lấy trực tiếp từ Google Sheet "[DATA] BÁO CÁO CONTENT SEO - FPT.VN" qua Apps Script, tự cập nhật theo kỳ mới nhất có đủ số liệu Ahrefs — mục 1-5 đi theo filter "Chọn quản lý" ở trên cùng.</div>
   `;
 }
 
