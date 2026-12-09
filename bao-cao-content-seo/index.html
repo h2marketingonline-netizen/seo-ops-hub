@@ -942,7 +942,7 @@
     <div class="topbar embedded-hide">
       <div>
         <h1>Báo cáo Content SEO</h1>
-        <div class="sub">Hiệu quả Content SEO cho fpt.vn — chỉ Admin xem được trang này</div>
+        <div class="sub">Hiệu quả Content SEO cho fpt.vn — chỉ Admin &amp; Quản lý xem được trang này</div>
       </div>
       <div class="who-badge" id="whoBadge"></div>
     </div>
@@ -997,7 +997,8 @@ async function checkAccess(){
     const { data:{ session } } = await sb.auth.getSession();
     if(!session) return { ok:false, reason:'nologin' };
     const { data:profile } = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
-    if(!profile || profile.role!=='admin') return { ok:false, reason:'notadmin' };
+    // Mở rule: Admin VÀ Quản lý (role 'manager') đều xem được trang báo cáo này — Intern vẫn không được.
+    if(!profile || (profile.role!=='admin' && profile.role!=='manager')) return { ok:false, reason:'notadmin' };
     return { ok:true, name: profile.name || profile.full_name || session.user.email, role: profile.role };
   }catch(e){
     return { ok:false, reason:'nologin' };
@@ -1005,8 +1006,9 @@ async function checkAccess(){
 }
 
 function renderWhoBadge(acc){
+  const roleLabel = acc.role==='manager' ? 'Quản lý' : 'Admin';
   setWhoBadge(`<div class="avatar">${escapeHtml(initials(acc.name))}</div>
-    <div class="who-text"><div class="who-name">${escapeHtml(acc.name)}</div><div class="who-role">Admin</div></div>
+    <div class="who-text"><div class="who-name">${escapeHtml(acc.name)}</div><div class="who-role">${roleLabel}</div></div>
     <button class="logout-btn" onclick="sb.auth.signOut().then(()=>location.reload())">Đăng xuất</button>`);
 }
 
