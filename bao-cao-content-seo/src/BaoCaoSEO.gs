@@ -1,7 +1,7 @@
 /**
  * ============================================================
  *  FILE DATA — BÁO CÁO CONTENT SEO FPT.VN
- *  Phiên bản 2.0.3 — 07/12/2026 (bản 2.0 viết lại toàn bộ, thay cho các bản 1.x)
+ *  Phiên bản 2.1 — 09/12/2026 (bản 2.0 viết lại toàn bộ, thay cho các bản 1.x)
  *
  *  Menu "📊 Báo cáo SEO":
  *   🔄 Cập nhật kỳ                  → tự nhận kỳ từ Power BI, đọc 6 tab RAW + file plan, ghi lịch sử, lưu bản sao RAW
@@ -13,7 +13,9 @@
  *   📈 Làm mới TONG_HOP             → dựng lại bảng ngang theo kỳ
  *   ⚙️ Thiết lập file               → tạo / chuẩn hóa tab, CONFIG, định dạng. Chạy lại an toàn: KHÔNG xóa dữ liệu
  *
- *  Mỗi kỳ: dán 3 file Power BI + GSC (nhập ngày I1:I2) + Ahrefs (nhập ngày export ở CONFIG) + Spin → 🔄 Cập nhật kỳ.
+ *  Mỗi kỳ: dán 3 file Power BI + GSC (nhập ngày I1:I2) + Ahrefs (nhập ngày export ở CONFIG) + Spin KW follow (RAW_SPIN)
+ *          + Spin KW chính của bài đăng (RAW_SPIN_BAI) → 🔄 Cập nhật kỳ.
+ *  Hạng từng bài: từ kỳ bắt đầu ≥ mốc ở CONFIG lấy từ Spin editor theo KW chính (cột Keywords của plan); kỳ trước mốc giữ Ahrefs.
  *  Chưa có GSC / hết lượt Ahrefs: xóa trắng tab RAW đó + để trống ô ngày → bỏ qua, bổ sung sau bằng 🧩 Cập nhật lẻ.
  *  Rule đầy đủ: docs/RULES.md trong repo seo-ops-hub.
  * ============================================================
@@ -22,14 +24,14 @@
 // =====================================================================
 //  1. HẰNG SỐ
 // =====================================================================
-const VERSION = '2.0.3';
+const VERSION = '2.1';
 
 const SH = {
   CONFIG: 'CONFIG', KWL: 'KW_FOLLOW_LIST',
-  GSC: 'RAW_GSC', LEADS: 'RAW_LEADS', GROSS: 'RAW_GROSS', ONLINE: 'RAW_ONLINE', AHREFS: 'RAW_AHREFS', SPIN: 'RAW_SPIN',
+  GSC: 'RAW_GSC', LEADS: 'RAW_LEADS', GROSS: 'RAW_GROSS', ONLINE: 'RAW_ONLINE', AHREFS: 'RAW_AHREFS', SPIN: 'RAW_SPIN', SPINBAI: 'RAW_SPIN_BAI',
   TH: 'TONG_HOP', BAI: 'BAI_DANG', LSBAI: 'LS_BAI', LSKW: 'LS_KW', LSTONG: 'LS_TONG', LOG: 'LOG', HD: 'HUONG_DAN'
 };
-const RAW_TABS = [SH.GSC, SH.LEADS, SH.GROSS, SH.ONLINE, SH.AHREFS, SH.SPIN];
+const RAW_TABS = [SH.GSC, SH.LEADS, SH.GROSS, SH.ONLINE, SH.AHREFS, SH.SPIN, SH.SPINBAI];
 const ARCHIVE_FOLDER = 'RAW ARCHIVE - Báo cáo SEO';
 
 const COLOR = {
@@ -44,8 +46,10 @@ const K = {
   PLAN_ID: 'ID file plan', PLAN_TAB: 'Tên tab plan', PLAN_HEAD: 'Dòng tiêu đề tab plan',
   T_TRAFFIC: 'Ngưỡng traffic cảnh báo "0 lead"', T_RANK: 'Ngưỡng đổi hạng (bậc)', NEWS: 'Thư mục tin tức',
   OV_WEB: 'Traffic toàn website (nhập tay, nếu có)', OV_NEWS: 'Traffic trang tin tức (nhập tay, nếu có)',
-  AH_LAG: 'Ngày export Ahrefs được trễ tối đa (ngày)', AH_DATE: 'Ngày export Ahrefs'
+  AH_LAG: 'Ngày export Ahrefs được trễ tối đa (ngày)', AH_DATE: 'Ngày export Ahrefs',
+  SPIN_BAI_FROM: 'Hạng bài lấy từ Spin từ kỳ bắt đầu ngày'
 };
+const DEFAULT_SPIN_BAI_FROM = '2026-11-29'; // kỳ bắt đầu trước ngày này giữ hạng bài từ Ahrefs
 const DEFAULT_PLAN_ID = '1ufAfSmEtAm3p0hrgE9yoQEsQBBbAVpvI85-eWOun0W4';
 
 // Cột cần đọc trong tab plan (tìm theo tên tiêu đề, không theo vị trí). url + date bắt buộc.
@@ -65,7 +69,8 @@ const RAW_PLACEHOLDER = '(Dán dữ liệu vào đây — dán đè vào ô A1)'
 const SCOPE_WEB = 'Toàn website', SCOPE_NEWS = 'Trang tin tức';
 const SRC_NO_GSC = 'Chưa có GSC';
 const NO_DATA = 'Chưa có dữ liệu';
-const FLAGS = ['Traffic cao, 0 lead', 'Rớt hạng', 'Tăng hạng mạnh'];
+const FLAGS = ['Traffic cao, 0 lead', 'Rớt hạng', 'Tăng hạng mạnh', 'Rớt khỏi top 100', 'Vào top 100', 'Sai URL'];
+const RANK_SPIN = 'Spin editor', RANK_AHREFS = 'Ahrefs', RANK_NOT_CHECKED = 'Chưa check';
 const MISS_NOTE = {
   gsc: 'Chưa có GSC kỳ này. Có dữ liệu: CONFIG đúng kỳ → dán RAW_GSC + nhập I1:I2 → 🧩 Cập nhật lẻ → GSC.',
   ah: 'Chưa có Ahrefs kỳ này. Có file: CONFIG đúng kỳ → dán RAW_AHREFS + nhập Ngày export Ahrefs → 🧩 Cập nhật lẻ → Ahrefs.'
@@ -77,10 +82,10 @@ const REBUILD_KEY = 'LAM_LAI_TOAN_BO';
 // Tiêu đề các tab script ghi — thêm cột mới thì chỉ thêm vào CUỐI mảng
 const H_BAI = ['Mã đăng', 'Khóa bài', 'URL', 'Tên bài (Keywords)', 'Type', 'Pillar', 'Nhóm', 'Goal', 'PIC',
   'Người giao', 'Ngày xuất bản', 'Dòng plan', 'Kỳ tính', 'Hạng trước Audit', 'Hạng kỳ này', 'Δ hạng',
-  'Top KW (Ahrefs)', 'Traffic kỳ', 'Leads kỳ', 'Gross kỳ', 'Đơn kỳ', 'Cảnh báo'];
+  'Top KW (Ahrefs)', 'Traffic kỳ', 'Leads kỳ', 'Gross kỳ', 'Đơn kỳ', 'Cảnh báo', 'Nguồn hạng', 'URL đang rank'];
 const H_LSBAI = ['Loại kỳ', 'Mã kỳ', 'Từ ngày', 'Đến ngày', 'Khóa bài', 'URL', 'Traffic', 'Impressions',
   'Leads', 'Gross', 'Đơn online', 'Top KW (Ahrefs)', 'Hạng', 'Ahrefs traffic', 'Số KW xếp hạng', 'Cập nhật lúc',
-  'Hạng trước Audit', 'Δ hạng', 'Cảnh báo'];
+  'Hạng trước Audit', 'Δ hạng', 'Cảnh báo', 'Nguồn hạng', 'KW chính', 'Ngày check hạng', 'URL đang rank'];
 const H_LSKW = ['Loại kỳ', 'Mã kỳ', 'Từ ngày', 'Đến ngày', 'Từ khóa', 'Volume', 'URL mục tiêu', 'Hạng',
   'URL đang rank', 'Ngày check', 'Nguồn', 'Tình trạng URL', 'Cập nhật lúc'];
 const H_LSTONG = ['Loại kỳ', 'Mã kỳ', 'Từ ngày', 'Đến ngày', 'Phạm vi', 'Traffic', 'Leads', 'Gross',
@@ -153,7 +158,8 @@ function thietLapFile() {
     [K.OV_WEB, keep(K.OV_WEB, ''), 'Để trống = cộng từ RAW_GSC. Chỉ nhập khi muốn ghi đè bằng số khác'],
     [K.OV_NEWS, keep(K.OV_NEWS, ''), 'Để trống = cộng các URL tin tức trong RAW_GSC'],
     [K.AH_LAG, keep(K.AH_LAG, 3), 'Ngày export Ahrefs phải nằm trong kỳ hoặc trễ tối đa số ngày này sau kỳ'],
-    [K.AH_DATE, '', 'Ngày export file đang dán ở RAW_AHREFS. Chạy xong tự xóa. Không export được: để trống ô này + xóa trắng RAW_AHREFS = bỏ qua']
+    [K.AH_DATE, '', 'Ngày export file đang dán ở RAW_AHREFS. Chạy xong tự xóa. Không export được: để trống ô này + xóa trắng RAW_AHREFS = bỏ qua'],
+    [K.SPIN_BAI_FROM, keep(K.SPIN_BAI_FROM, DEFAULT_SPIN_BAI_FROM), 'Kỳ bắt đầu từ ngày này: hạng từng bài lấy từ RAW_SPIN_BAI (KW chính = cột Keywords của plan). Kỳ trước đó giữ hạng Ahrefs']
   ];
   cfg.getRange(1, 1, 1, 3).setValues([['Cài đặt', 'Giá trị', 'Ghi chú']]);
   cfg.getRange(2, 1, rows.length, 3).setValues(rows);
@@ -169,6 +175,7 @@ function thietLapFile() {
   [cfgRow_(cfg, K.END), cfgRow_(cfg, K.CODE)].forEach((r) => cfg.getRange(r, 2).setFontColor(COLOR.tabCfg).setFontStyle('italic'));
   cfg.getRange(rAh, 2).setNumberFormat('dd/MM/yyyy').setBackground(COLOR.alertBg).setDataValidation(dateRule);
   cfg.getRange(rAh, 1).setFontColor(COLOR.alert);
+  cfg.getRange(cfgRow_(cfg, K.SPIN_BAI_FROM), 2).setNumberFormat('dd/MM/yyyy').setDataValidation(dateRule);
   refreshPeriodCells_();
 
   // ---- KW_FOLLOW_LIST ----
@@ -184,7 +191,8 @@ function thietLapFile() {
   notes[SH.GROSS] = 'Power BI — KPI Tổng Order = 2 (Gross). Dán đè nguyên file vào ô A1.';
   notes[SH.ONLINE] = 'Power BI — KPI Tổng Order = 3 (Đơn online). Dán đè nguyên file vào ô A1.';
   notes[SH.AHREFS] = 'Ahrefs → Site Explorer fpt.vn → Organic keywords → Export toàn bộ. Dán đè vào ô A1.';
-  notes[SH.SPIN] = 'Spin editor (Từ khóa | Vị trí | Vị trí cũ | Ngày cập nhật | Liên kết hiển thị). Dán được nhiều lần check nối tiếp.';
+  notes[SH.SPIN] = 'Spin editor — bộ KW FOLLOW (Từ khóa | Vị trí | Vị trí cũ | Ngày cập nhật | Liên kết hiển thị). Dán được nhiều lần check nối tiếp.';
+  notes[SH.SPINBAI] = 'Spin editor — KW CHÍNH của bài đăng (= cột Keywords trong file plan). Cùng định dạng RAW_SPIN. Dán được nhiều lần check nối tiếp.';
   RAW_TABS.forEach((name) => {
     const sh = getOrCreate_(ss, name, COLOR.tabRaw);
     if (sh.getLastRow() === 0) sh.getRange('A1').setValue(RAW_PLACEHOLDER).setFontColor(COLOR.tabCfg).setFontStyle('italic');
@@ -231,7 +239,7 @@ function buildGuide_(ss) {
     ['1. Dán 3 file Power BI vào RAW_LEADS (Order 0), RAW_GROSS (Order 2), RAW_ONLINE (Order 3) — giữ nguyên dòng "Bộ lọc được áp dụng". Script tự nhận kỳ từ dòng này.'],
     ['2. GSC: Search Analytics for Sheets, Group by = Page → xuất vào RAW_GSC ô A1. Nhập Từ ngày / Đến ngày vào RAW_GSC ô I1, I2.'],
     ['3. Ahrefs: Organic keywords → Export toàn bộ → dán đè RAW_AHREFS. Nhập Ngày export Ahrefs ở CONFIG.'],
-    ['4. Spin editor: dán kết quả check KW follow vào RAW_SPIN (dán nhiều lần check nối tiếp được).'],
+    ['4. Spin editor: dán kết quả check KW follow vào RAW_SPIN; check KW chính của bài đăng (cột Keywords trong plan) vào RAW_SPIN_BAI.'],
     ['5. Menu 📊 Báo cáo SEO → 🔄 Cập nhật kỳ. File nào lệch kỳ là CHẶN, không ghi gì. Chạy xong 2 ô ngày GSC / Ahrefs tự xóa.'],
     [''],
     ['CHƯA CÓ GSC / HẾT LƯỢT EXPORT AHREFS'],
@@ -243,7 +251,9 @@ function buildGuide_(ss) {
     ['• Bài đăng: tab PLAN CONTENT của file plan — cột "URL xuất bản" có link VÀ cột "Ngày xuất bản" có ngày. Không xét Trạng thái.'],
     ['• Bài /tin-tuc/ khớp số liệu theo ID bài (số cuối URL) — mọi slug cùng ID là 1 bài. URL dạng /duong-dan tự thêm fpt.vn.'],
     ['• Spin: Tuần lấy lần check muộn nhất từ T3 → T2 tuần sau. Tháng: check ngày cuối tháng → không có thì lần gần nhất sau đó (≤ 7 ngày) → vẫn không có thì lần muộn nhất trong tháng. RAW_SPIN tháng không có thì lấy từ các lần check của kỳ tuần (LS_KW).'],
-    ['• Ranking bài, website, tin tức: Ahrefs. KW follow: Spin editor. Bài Ahrefs chưa ghi nhận → "' + NO_DATA + '" (không tính là rớt hạng).'],
+    ['• Hạng từng bài: Spin editor theo KW chính (RAW_SPIN_BAI), cùng khung ngày như KW follow; không có → "' + RANK_NOT_CHECKED + '". Kỳ trước mốc ở CONFIG giữ hạng Ahrefs.'],
+    ['• Ranking website, tin tức (KW Top 3/10/100): Ahrefs. KW follow: Spin editor (RAW_SPIN).'],
+    ['• Cảnh báo bài Audit: Rớt hạng / Tăng hạng mạnh (lệch ≥ ngưỡng), Rớt khỏi top 100, Vào top 100. Mọi bài: Sai URL (KW chính đang rank URL khác), Traffic cao 0 lead.'],
     [''],
     ['MENU KHÁC'],
     ['• 🧩 Cập nhật lẻ: sửa 1 hoặc vài phần của 1 kỳ đã có, kỳ lấy theo CONFIG. Phần khác giữ nguyên.'],
@@ -273,7 +283,7 @@ function kiemTraRaw() {
 function checkRaw_(p) {
   const cfg = readCfg_();
   const out = { errors: [], warns: [], info: [], src: {} };
-  ['leads', 'gross', 'online', 'gsc', 'ahrefs', 'spin'].forEach((id) => {
+  ['leads', 'gross', 'online', 'gsc', 'ahrefs', 'spin', 'spinbai'].forEach((id) => {
     const r = checkPart_(id, p, cfg, true);
     out.errors = out.errors.concat(r.errors); out.warns = out.warns.concat(r.warns); out.info = out.info.concat(r.info);
     out.src[id] = r.data;
@@ -331,8 +341,21 @@ function checkPart_(id, p, cfg, allowSkip) {
     }
     return r;
   }
+  if (id === 'spinbai') {
+    if (!usesSpinRank_(p, cfg)) { r.info.push('RAW_SPIN_BAI: không dùng (kỳ trước ' + vn_(cfg.spinBaiFrom) + ', hạng bài lấy Ahrefs)'); return r; }
+    const x = parseSpin_(SH.SPINBAI);
+    if (!x.ok) {
+      (allowSkip ? r.warns : r.errors).push('RAW_SPIN_BAI: ' + x.error + (allowSkip ? ' — hạng bài đăng sẽ ghi "' + RANK_NOT_CHECKED + '"' + (p.type === 'Tháng' ? ' (trừ KW đã có check ở kỳ tuần)' : '') + '. Có dữ liệu thì 🧩 Cập nhật lẻ → Spin bài đăng.' : ''));
+      r.data = x; return r;
+    }
+    const pick = pickSpin_(x.rows, p);
+    r.data = x;
+    r.info.push('RAW_SPIN_BAI: ' + x.rows.length + ' dòng · khung của kỳ: ' + spinWindowText_(pick.window) + (pick.dates.length ? ' → dùng ' + pick.dates.map(vn_).join(', ') : ''));
+    if (!pick.dates.length) r.warns.push('RAW_SPIN_BAI không có lần check nào trong khung ' + spinWindowText_(pick.window) + ' — hạng bài đăng ghi "' + RANK_NOT_CHECKED + '".');
+    return r;
+  }
   if (id === 'spin') {
-    const x = parseSpin_();
+    const x = parseSpin_(SH.SPIN);
     if (!x.ok) { (allowSkip ? r.warns : r.errors).push('RAW_SPIN: ' + x.error + (allowSkip ? (p.type === 'Tháng' ? ' — KW follow lấy từ các lần check ở kỳ tuần (LS_KW).' : ' — KW follow sẽ ghi "Chưa check trong kỳ".') : '')); r.data = x; return r; }
     const pick = pickSpin_(x.rows, p);
     r.data = x;
@@ -403,15 +426,21 @@ function doUpdate_(p, chk, opts) {
   // ---- LS_BAI: mọi bài đã đăng tới cuối kỳ, theo lần đăng gần nhất ----
   const lastEv = {};
   plan.events.forEach((e) => { if (e.date <= p.end && (!lastEv[e.key] || lastEv[e.key].date < e.date)) lastEv[e.key] = e; });
+  const spinRank = usesSpinRank_(p, cfg);
+  const rankMap = spinRank ? postRankMap_(p, src.spinbai) : {};
+  const rankStat = { spin: 0, notChecked: 0 };
   const lsBai = Object.keys(lastEv).map((k) => {
     const a = agg[k] || {};
-    const x = evalEvent_(lastEv[k], view(a), history, cfg, true);
+    const rk = rankOf_(lastEv[k], a, spinRank, rankMap, has.ah);
+    if (spinRank) { if (rk.pos === null) rankStat.notChecked++; else rankStat.spin++; }
+    const x = evalEvent_(lastEv[k], Object.assign(view(a), { topPos: rk.pos, rankUrl: rk.url }), history, cfg, true);
     const row = new Array(H_LSBAI.length).fill('');
     row[LB['Loại kỳ']] = p.type; row[LB['Mã kỳ']] = p.code; row[LB['Từ ngày']] = p.start; row[LB['Đến ngày']] = p.end;
     row[LB['Khóa bài']] = k; row[LB['URL']] = lastEv[k].url;
     if (has.gsc) { row[LB['Traffic']] = a.clicks || 0; row[LB['Impressions']] = a.impr || 0; }
     row[LB['Leads']] = a.leads || 0; row[LB['Gross']] = a.gross || 0; row[LB['Đơn online']] = a.online || 0;
-    if (has.ah) { row[LB['Top KW (Ahrefs)']] = a.topKw || ''; row[LB['Hạng']] = a.topPos || ''; row[LB['Ahrefs traffic']] = a.ahTraffic || 0; row[LB['Số KW xếp hạng']] = a.kwCount || 0; }
+    if (has.ah) { row[LB['Top KW (Ahrefs)']] = a.topKw || ''; row[LB['Ahrefs traffic']] = a.ahTraffic || 0; row[LB['Số KW xếp hạng']] = a.kwCount || 0; }
+    setRank_(row, rk);
     row[LB['Cập nhật lúc']] = now; row[LB['Hạng trước Audit']] = x.before; row[LB['Δ hạng']] = x.delta; row[LB['Cảnh báo']] = x.flags.join(', ');
     return row;
   });
@@ -456,9 +485,10 @@ function doUpdate_(p, chk, opts) {
   const noData = (has.gsc && has.ah) ? inPeriod.filter((e) => { const a = agg[e.key]; return !a || (!a.clicks && !a.leads && !a.gross && !a.online && !a.kwCount); }) : [];
   const skipped = [has.gsc ? '' : 'GSC', has.ah ? '' : 'Ahrefs'].filter(String);
   const secs = Math.round((Date.now() - t0) / 1000);
+  const rankText = spinRank ? 'Hạng bài (Spin): có hạng ' + rankStat.spin + ', chưa check ' + rankStat.notChecked : 'Hạng bài: Ahrefs (kỳ trước ' + vn_(cfg.spinBaiFrom) + ')';
   const logs = [[now, p.type, p.code, opts.archiveUrl ? 'Chạy lại từ bản lưu RAW' : 'Cập nhật kỳ',
     'Bài đăng trong kỳ: ' + inPeriod.length + ' (New ' + nNew + ', Audit ' + (inPeriod.length - nNew) + ') · Bài theo dõi lũy kế: ' + lsBai.length +
-    ' · KW follow: ' + kw.rows.length + ' (Sai URL ' + kw.wrongUrl + ', Ngoài Top 100 ' + kw.notRank + ', Chưa check ' + kw.notChecked + ') · ' + secs + ' giây'],
+    ' · ' + rankText + ' · KW follow: ' + kw.rows.length + ' (Sai URL ' + kw.wrongUrl + ', Ngoài Top 100 ' + kw.notRank + ', Chưa check ' + kw.notChecked + ') · ' + secs + ' giây'],
   [now, p.type, p.code, 'Cảnh báo', FLAGS.map((f) => f + ': ' + flagCount[f]).join(' · ')]];
   if (skipped.length) logs.push([now, p.type, p.code, 'Bỏ qua nguồn', skipped.join(' + ') + ' — chờ bổ sung bằng 🧩 Cập nhật lẻ']);
   if (plan.missingCols.length) logs.push([now, p.type, p.code, 'File plan thiếu cột (để trống)', plan.missingCols.join(', ')]);
@@ -477,12 +507,12 @@ function doUpdate_(p, chk, opts) {
     text:
       (skipped.length ? '• ⚠️ BỎ QUA ' + skipped.join(' + ') + ' — ô tô cam ở TONG_HOP. Có dữ liệu thì 🧩 Cập nhật lẻ để bổ sung.\n' : '') +
       '• Bài đăng trong kỳ: ' + inPeriod.length + ' (New ' + nNew + ', Audit ' + (inPeriod.length - nNew) + ')' + (noData.length ? ' — chưa có số liệu: ' + noData.length : '') + '\n' +
-      '• Bài theo dõi lũy kế: ' + lsBai.length + '\n' +
+      '• Bài theo dõi lũy kế: ' + lsBai.length + ' — ' + rankText + '\n' +
       '• Traffic website: ' + (web[LT['Traffic']] === '' ? 'chưa có GSC' : fmtN_(web[LT['Traffic']]) + ' · tin tức: ' + fmtN_(tong[1][LT['Traffic']])) + '\n' +
       '• Leads / Gross / Đơn website: ' + fmtN_(web[LT['Leads']]) + ' / ' + fmtN_(web[LT['Gross']]) + ' / ' + fmtN_(web[LT['Đơn online']]) + '\n' +
       '• KW follow (Spin ' + (kw.pick.dates.length ? kw.pick.dates.map(vn_).join(', ') : 'không có lần check') + '): ' + kw.rows.length +
       ' — Sai URL ' + kw.wrongUrl + ', Ngoài Top 100 ' + kw.notRank + ', Chưa check ' + kw.notChecked + (kw.fromWeek ? ', lấy từ kỳ tuần ' + kw.fromWeek : '') + '\n' +
-      '• Cảnh báo: ' + FLAGS.map((f) => f + ' ' + flagCount[f]).join(', ') + '\n' +
+      '• Cảnh báo (bài theo dõi): ' + FLAGS.map((f) => f + ' ' + flagCount[f]).join(', ') + '\n' +
       (plan.badDate.length ? '• ' + plan.badDate.length + ' dòng plan có Ngày xuất bản không đọc được — xem LOG\n' : '') +
       (plan.missingCols.length ? '• File plan thiếu cột: ' + plan.missingCols.join(', ') + ' (để trống)\n' : '') +
       (bai ? '• BAI_DANG: ' + bai.rows + ' dòng' + (bai.p.code !== p.code ? ' (giữ số kỳ mới nhất ' + bai.p.label + ')' : '') + '\n' : '') +
@@ -502,7 +532,8 @@ const PARTS = [
   { id: 'leads', label: 'Leads — Power BI (RAW_LEADS)', tab: SH.LEADS },
   { id: 'gross', label: 'Gross — Power BI (RAW_GROSS)', tab: SH.GROSS },
   { id: 'online', label: 'Đơn online — Power BI (RAW_ONLINE)', tab: SH.ONLINE },
-  { id: 'ahrefs', label: 'Ranking — Ahrefs (RAW_AHREFS)', tab: SH.AHREFS }
+  { id: 'ahrefs', label: 'Ahrefs — KW Top website / tin tức (RAW_AHREFS)', tab: SH.AHREFS },
+  { id: 'spinbai', label: 'Hạng bài đăng — Spin editor (RAW_SPIN_BAI)', tab: SH.SPINBAI }
 ];
 
 function moCapNhatLe() {
@@ -539,6 +570,8 @@ function capNhatLe(parts) {
     const p = period_(cfg.type, cfg.start);
     const has = (id) => parts.indexOf(id) > -1;
     if (!periodExists_(p)) throw new Error('Kỳ ' + p.label + ' chưa có dữ liệu. Chạy 🔄 Cập nhật kỳ trước.');
+    const spinRank = usesSpinRank_(p, cfg);
+    if (has('spinbai') && !spinRank) throw new Error('Kỳ ' + p.label + ' bắt đầu trước ' + vn_(cfg.spinBaiFrom) + ' nên hạng bài lấy từ Ahrefs. Muốn dùng Spin cho kỳ này thì sửa "' + K.SPIN_BAI_FROM + '" ở CONFIG.');
     const now = nowText_();
 
     // ---- Kiểm tra phần được chọn ----
@@ -550,10 +583,11 @@ function capNhatLe(parts) {
 
     // ---- LS_BAI: thay cột của phần được chọn, tính lại cảnh báo ----
     const shB = ss.getSheetByName(SH.LSBAI);
-    if (shB && shB.getLastRow() > 1 && (src.gsc || src.leads || src.gross || src.online || src.ahrefs)) {
+    if (shB && shB.getLastRow() > 1 && (src.gsc || src.leads || src.gross || src.online || src.ahrefs || src.spinbai)) {
       const all = shB.getRange(2, 1, shB.getLastRow() - 1, H_LSBAI.length).getValues();
       const ev = latestEvents_(p.end);
       const history = readRankHistory_(p.type, p.code);
+      const rankMap = src.spinbai ? postRankMap_(p, src.spinbai) : null;
       let n = 0;
       all.forEach((r) => {
         if (r[LB['Loại kỳ']] !== p.type || r[LB['Mã kỳ']] !== p.code) return;
@@ -562,10 +596,14 @@ function capNhatLe(parts) {
         if (src.leads) r[LB['Leads']] = a.leads || 0;
         if (src.gross) r[LB['Gross']] = a.gross || 0;
         if (src.online) r[LB['Đơn online']] = a.online || 0;
-        if (src.ahrefs) { r[LB['Top KW (Ahrefs)']] = a.topKw || ''; r[LB['Hạng']] = a.topPos || ''; r[LB['Ahrefs traffic']] = a.ahTraffic || 0; r[LB['Số KW xếp hạng']] = a.kwCount || 0; }
         const e = ev[r[LB['Khóa bài']]];
+        if (src.ahrefs) {
+          r[LB['Top KW (Ahrefs)']] = a.topKw || ''; r[LB['Ahrefs traffic']] = a.ahTraffic || 0; r[LB['Số KW xếp hạng']] = a.kwCount || 0;
+          if (!spinRank) setRank_(r, rankOf_(e || {}, a, false, {}, true));
+        }
+        if (rankMap && e) setRank_(r, rankOf_(e, a, true, rankMap, true));
         if (e) {
-          const x = evalEvent_(e, lsView_(r), history, cfg, true);
+          const x = evalEvent_(e, lsView_(r), history, cfg, true); // cờ tính lại theo số mới
           r[LB['Hạng trước Audit']] = x.before; r[LB['Δ hạng']] = x.delta; r[LB['Cảnh báo']] = x.flags.join(', ');
         }
         r[LB['Cập nhật lúc']] = now; n++;
@@ -961,29 +999,81 @@ function scopeVals_(scope, cfg, src) {
   return o;
 }
 
-/** Hạng trước Audit, hạng hiện tại, Δ hạng và cảnh báo của 1 lần đăng bài. a = { clicks ('' = chưa có GSC), leads, topPos } */
+/**
+ * Hạng trước Audit, hạng hiện tại, Δ hạng và cảnh báo của 1 lần đăng bài.
+ * a = { clicks ('' = chưa có GSC), leads, topPos (số / '>100' / null = chưa có), rankUrl (URL đang rank theo Spin) }
+ */
 function evalEvent_(e, a, history, cfg, inRange) {
-  const cur = inRange && a.topPos ? a.topPos : null;
+  const has = (x) => x !== null && x !== undefined && x !== '';
+  const isNum = (x) => typeof x === 'number' && x > 0;
+  const cur = inRange && has(a.topPos) ? a.topPos : null;
   let before = '';
   if (isAudit_(e.type)) {
-    const hs = (history[e.key] || []).filter((h) => h.end < e.date && h.rank !== '');
+    const hs = (history[e.key] || []).filter((h) => h.end < e.date && has(h.rank));
     if (hs.length) before = hs[hs.length - 1].rank;
   }
-  const delta = (before !== '' && cur !== null) ? round1_(Number(before) - cur) : ''; // dương = tăng hạng
+  const delta = isNum(before) && isNum(cur) ? round1_(before - cur) : ''; // dương = tăng hạng; có '>100' thì để trống
   const flags = [];
   if (inRange && /lead/i.test(e.goal) && a.clicks !== '' && a.clicks !== undefined && a.clicks >= cfg.tTraffic && (a.leads || 0) === 0) flags.push(FLAGS[0]);
   if (delta !== '' && delta <= -cfg.tRank) flags.push(FLAGS[1]);
   if (delta !== '' && delta >= cfg.tRank) flags.push(FLAGS[2]);
+  if (isNum(before) && cur === '>100') flags.push(FLAGS[3]);
+  if (before === '>100' && isNum(cur)) flags.push(FLAGS[4]);
+  if (inRange && isNum(cur) && a.rankUrl && keyOf_(a.rankUrl, cfg.news) !== e.key) flags.push(FLAGS[5]);
   return { cur: cur, before: before, delta: delta, flags: flags };
 }
 
 /** Số của 1 dòng LS_BAI để đánh giá cảnh báo */
 function lsView_(r) {
+  const h = r[LB['Hạng']];
   return {
     clicks: r[LB['Traffic']] === '' ? '' : num_(r[LB['Traffic']]),
     leads: num_(r[LB['Leads']]),
-    topPos: r[LB['Hạng']] === '' ? null : num_(r[LB['Hạng']])
+    topPos: h === '' ? null : (String(h) === '>100' ? '>100' : num_(h)),
+    rankUrl: String(r[LB['URL đang rank']] || '')
   };
+}
+
+/** Kỳ có dùng Spin cho hạng từng bài không (kỳ bắt đầu từ mốc ở CONFIG) */
+function usesSpinRank_(p, cfg) { return p.start >= cfg.spinBaiFrom; }
+
+/**
+ * Bảng KW chính → lần check Spin của kỳ (cùng rule khung ngày như KW follow).
+ * Kỳ tháng: KW không có trong RAW_SPIN_BAI thì lấy từ các lần check đã ghi ở LS_BAI kỳ tuần.
+ */
+function postRankMap_(p, spin) {
+  const map = spin && spin.ok ? Object.assign({}, pickSpin_(spin.rows, p).map) : {};
+  if (p.type === 'Tháng') {
+    const wk = pickSpin_(weekPostChecks_(), p).map;
+    Object.keys(wk).forEach((k) => { if (!map[k]) map[k] = wk[k]; });
+  }
+  return map;
+}
+
+/** Các lần check Spin hạng bài đã ghi ở LS_BAI kỳ tuần → dạng dòng parseSpin_ */
+function weekPostChecks_() {
+  return readRows_(SH.LSBAI, H_LSBAI).filter((r) => r[LB['Loại kỳ']] === 'Tuần' && String(r[LB['Nguồn hạng']]).indexOf(RANK_SPIN) === 0 &&
+    r[LB['KW chính']] !== '' && r[LB['Ngày check hạng']] !== '' && r[LB['Hạng']] !== '')
+    .map((r) => {
+      const out = String(r[LB['Hạng']]) === '>100';
+      return { kw: String(r[LB['KW chính']]), pos: out ? null : num_(r[LB['Hạng']]), out: out, date: ymdOf_(r[LB['Ngày check hạng']]), url: String(r[LB['URL đang rank']] || ''), week: r[LB['Mã kỳ']] };
+    }).filter((r) => r.date);
+}
+
+/** Hạng của 1 bài: Spin theo KW chính (kỳ từ mốc) hoặc Ahrefs (kỳ trước mốc) → { pos, src, kw, date, url } */
+function rankOf_(e, a, spinRank, rankMap, hasAh) {
+  if (!spinRank) return { pos: hasAh && a.topPos ? a.topPos : null, src: hasAh && a.topPos ? RANK_AHREFS : '', kw: '', date: '', url: '' };
+  const kw = String(e.name || '').trim();
+  const r = kw ? rankMap[nh_(kw)] : null;
+  if (!r) return { pos: null, src: RANK_NOT_CHECKED, kw: kw, date: '', url: '' };
+  const out = r.out || !(r.pos > 0);
+  return { pos: out ? '>100' : r.pos, src: r.week ? RANK_SPIN + ' (từ tuần ' + r.week + ')' : RANK_SPIN, kw: kw, date: r.date, url: out ? '' : r.url };
+}
+
+/** Ghi hạng vào 1 dòng LS_BAI */
+function setRank_(row, rk) {
+  row[LB['Hạng']] = rk.pos === null ? '' : rk.pos;
+  row[LB['Nguồn hạng']] = rk.src; row[LB['KW chính']] = rk.kw; row[LB['Ngày check hạng']] = rk.date; row[LB['URL đang rank']] = rk.url;
 }
 
 /** Dòng LS_KW của 1 kỳ từ RAW_SPIN + KW_FOLLOW_LIST */
@@ -1037,7 +1127,7 @@ function latestEvents_(end) {
   readRows_(SH.BAI, H_BAI).forEach((r) => {
     const d = ymdOf_(r[B['Ngày xuất bản']]), k = r[B['Khóa bài']];
     if (!d || d > end) return;
-    if (!out[k] || out[k].date < d) out[k] = { key: k, type: String(r[B['Type']]), goal: String(r[B['Goal']]), date: d };
+    if (!out[k] || out[k].date < d) out[k] = { key: k, type: String(r[B['Type']]), goal: String(r[B['Goal']]), name: String(r[B['Tên bài (Keywords)']]), date: d };
   });
   return out;
 }
@@ -1072,9 +1162,11 @@ function buildBaiDang_(plan, cfg) {
     row[B['Tên bài (Keywords)']] = e.name; row[B['Type']] = e.type; row[B['Pillar']] = e.pillar; row[B['Nhóm']] = e.nhom;
     row[B['Goal']] = e.goal; row[B['PIC']] = e.pic; row[B['Người giao']] = e.giao; row[B['Ngày xuất bản']] = e.date;
     row[B['Dòng plan']] = e.row; row[B['Kỳ tính']] = p.code;
-    row[B['Hạng trước Audit']] = x.before; row[B['Hạng kỳ này']] = x.cur === null ? (inRange ? NO_DATA : '') : x.cur;
+    const rsrc = l ? String(l[LB['Nguồn hạng']] || '') : '';
+    row[B['Hạng trước Audit']] = x.before; row[B['Hạng kỳ này']] = x.cur === null ? (inRange ? (rsrc === RANK_NOT_CHECKED ? RANK_NOT_CHECKED : NO_DATA) : '') : x.cur;
     row[B['Δ hạng']] = x.delta; row[B['Cảnh báo']] = x.flags.join(', ');
     if (inRange) {
+      row[B['Nguồn hạng']] = rsrc; row[B['URL đang rank']] = l ? l[LB['URL đang rank']] : '';
       row[B['Top KW (Ahrefs)']] = l && hasAh ? l[LB['Top KW (Ahrefs)']] : '';
       row[B['Traffic kỳ']] = !hasGsc ? '' : (l ? num_(l[LB['Traffic']]) : 0);
       row[B['Leads kỳ']] = l ? num_(l[LB['Leads']]) : 0; row[B['Gross kỳ']] = l ? num_(l[LB['Gross']]) : 0; row[B['Đơn kỳ']] = l ? num_(l[LB['Đơn online']]) : 0;
@@ -1342,8 +1434,8 @@ function parseAhrefs_() {
 }
 
 /** Spin editor: Từ khóa | Vị trí (">100" = ngoài top 100) | … | Ngày cập nhật | Liên kết hiển thị */
-function parseSpin_() {
-  const v = rawValues_(SH.SPIN);
+function parseSpin_(name) {
+  const v = rawValues_(name || SH.SPIN);
   if (!v) return { ok: false, error: 'chưa dán dữ liệu', rows: [], dates: [] };
   let hr = -1, cK = -1, cP = -1, cD = -1, cL = -1;
   for (let r = 0; r < Math.min(15, v.length); r++) {
@@ -1475,7 +1567,8 @@ function readCfg_() {
     news: String(m[K.NEWS] || '/tin-tuc/').trim().toLowerCase(),
     ovWeb: ov(m[K.OV_WEB]), ovNews: ov(m[K.OV_NEWS]),
     ahLag: m[K.AH_LAG] === '' || m[K.AH_LAG] === undefined ? 3 : num_(m[K.AH_LAG]),
-    ahDate: RAW_SRC ? RAW_SRC.ahDate : ymdOf_(m[K.AH_DATE])
+    ahDate: RAW_SRC ? RAW_SRC.ahDate : ymdOf_(m[K.AH_DATE]),
+    spinBaiFrom: ymdOf_(m[K.SPIN_BAI_FROM]) || DEFAULT_SPIN_BAI_FROM
   };
 }
 

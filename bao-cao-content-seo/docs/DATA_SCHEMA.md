@@ -1,6 +1,6 @@
 # Cấu trúc dữ liệu (15 tab)
 
-Phiên bản 2.0. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, không sửa tay (tab bị khóa ở chế độ cảnh báo).
+Phiên bản 2.1. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, không sửa tay (tab bị khóa ở chế độ cảnh báo).
 
 ## Tổng quan
 
@@ -8,7 +8,7 @@ Phiên bản 2.0. Cột đánh số từ 1 (A = 1). "Script" = do script ghi, kh
 |---|---|---|---|
 | Hướng dẫn | `HUONG_DAN`, `TONG_HOP` | Script | Xanh dương |
 | Cài đặt | `CONFIG`, `KW_FOLLOW_LIST` | Người dùng | Nâu |
-| Dán đè mỗi kỳ | `RAW_GSC`, `RAW_LEADS`, `RAW_GROSS`, `RAW_ONLINE`, `RAW_AHREFS`, `RAW_SPIN` | Người dùng | Xám |
+| Dán đè mỗi kỳ | `RAW_GSC`, `RAW_LEADS`, `RAW_GROSS`, `RAW_ONLINE`, `RAW_AHREFS`, `RAW_SPIN`, `RAW_SPIN_BAI` | Người dùng | Xám |
 | Lịch sử | `BAI_DANG`, `LS_BAI`, `LS_KW`, `LS_TONG`, `LOG` | Script | Xanh lá |
 
 Tab khác trong file (ví dụ `KW_FOLLOW` cũ) không thuộc hệ thống, script không đọc.
@@ -35,6 +35,7 @@ Script đọc theo **nhãn cột A**, không theo số dòng.
 | Traffic trang tin tức (nhập tay, nếu có) | Trống = cộng RAW_GSC | Người dùng |
 | Ngày export Ahrefs được trễ tối đa (ngày) | `3` | Người dùng |
 | Ngày export Ahrefs | Ngày export file đang dán; để trống + RAW_AHREFS trống = bỏ qua. Tự xóa sau khi chạy | Người dùng |
+| Hạng bài lấy từ Spin từ kỳ bắt đầu ngày | `29/11/2026`. Kỳ bắt đầu từ ngày này: hạng bài lấy RAW_SPIN_BAI; trước đó giữ Ahrefs | Người dùng |
 
 ## KW_FOLLOW_LIST
 
@@ -54,7 +55,8 @@ Script đọc theo **nhãn cột A**, không theo số dòng.
 | `RAW_GROSS` | Power BI, Order = 2 | Như trên |
 | `RAW_ONLINE` | Power BI, Order = 3 | Như trên |
 | `RAW_AHREFS` | Ahrefs Organic keywords | `Keyword` · cột có chữ `position` · cột có chữ `url` · cột có chữ `traffic` (bỏ previous / change / value) · `Volume` |
-| `RAW_SPIN` | Spin editor | `Từ khóa` · `Vị trí` · `Ngày cập nhật` (dd-mm-yyyy) · `Liên kết hiển thị`. Vị trí `>100` = ngoài Top 100 |
+| `RAW_SPIN` | Spin editor — bộ KW follow | `Từ khóa` · `Vị trí` · `Ngày cập nhật` (dd-mm-yyyy) · `Liên kết hiển thị`. Vị trí `>100` = ngoài Top 100 |
+| `RAW_SPIN_BAI` | Spin editor — KW chính của bài đăng (cột Keywords trong plan) | Cùng định dạng RAW_SPIN |
 
 ## BAI_DANG — mỗi lần đăng bài 1 dòng, số của kỳ mới nhất
 
@@ -69,11 +71,13 @@ Script đọc theo **nhãn cột A**, không theo số dòng.
 | 12 | Dòng plan | Số dòng trong tab PLAN CONTENT |
 | 13 | Kỳ tính | Mã kỳ của các cột 14–22 |
 | 14 | Hạng trước Audit | Chỉ bài Audit |
-| 15 | Hạng kỳ này | Hạng KW top (Ahrefs) hoặc "Chưa có dữ liệu" |
+| 15 | Hạng kỳ này | Số, `>100`, "Chưa check" (Spin) hoặc "Chưa có dữ liệu" (Ahrefs) |
 | 16 | Δ hạng | Dương = tăng hạng |
 | 17 | Top KW (Ahrefs) | |
 | 18–21 | Traffic kỳ, Leads kỳ, Gross kỳ, Đơn kỳ | Số trong kỳ của khóa bài |
 | 22 | Cảnh báo | Nhiều cảnh báo cách nhau dấu phẩy |
+| 23 | Nguồn hạng | Spin editor / Spin editor (từ tuần W…) / Chưa check / Ahrefs |
+| 24 | URL đang rank | Theo Spin |
 
 ## LS_BAI — từng bài × từng kỳ (lũy kế)
 
@@ -88,7 +92,10 @@ Script đọc theo **nhãn cột A**, không theo số dòng.
 | 7 | Traffic | 17 | Hạng trước Audit |
 | 8 | Impressions | 18 | Δ hạng |
 | 9 | Leads | 19 | Cảnh báo |
-| 10 | Gross | | |
+| 10 | Gross | 20 | Nguồn hạng |
+| | | 21 | KW chính |
+| | | 22 | Ngày check hạng |
+| | | 23 | URL đang rank |
 
 ## LS_KW — từng KW follow × từng kỳ
 

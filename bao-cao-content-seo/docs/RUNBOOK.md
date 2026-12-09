@@ -7,6 +7,15 @@
 3. **🔁 Làm lại toàn bộ** → YES: tính lại mọi kỳ có bản lưu RAW theo rule 2.0.
 4. Hết 4,5 phút mà chưa xong → bấm lại 🔁 → **YES** (chạy tiếp từ kỳ đang dở). Lặp tới khi báo "xong".
 
+## Cập nhật hạng bài đăng bằng Spin editor
+
+1. Trong Spin editor, check bộ **KW chính** của các bài (= cột Keywords trong file plan), export.
+2. Dán vào `RAW_SPIN_BAI` (dán nhiều lần check nối tiếp được).
+3. Kỳ mới: chạy cùng 🔄 Cập nhật kỳ như mọi file khác. Kỳ đã chạy: CONFIG chọn đúng kỳ → 🧩 Cập nhật lẻ → tick **Hạng bài đăng — Spin**.
+4. Bài "Chưa check" = KW chính không có trong file Spin hoặc không có lần check trong khung. Bài "Sai URL" = KW chính đang rank URL khác bài.
+
+Kỳ bắt đầu trước mốc "Hạng bài lấy từ Spin từ kỳ bắt đầu ngày" (CONFIG) vẫn dùng hạng Ahrefs; Cập nhật lẻ Spin bài cho kỳ đó bị chặn.
+
 ## BAI_DANG trống hoặc thiếu bài
 
 Menu **📋 Dựng lại BAI_DANG**. Hộp thông báo cho biết: số dòng plan có URL, số lần đăng có Ngày xuất bản, dòng có ngày không đọc được, cột không tìm thấy, kỳ mới nhất. Số "bài đăng trong kỳ" thấp bất thường → xem các dòng plan được báo.

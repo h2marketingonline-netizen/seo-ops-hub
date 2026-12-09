@@ -3,7 +3,7 @@
 Google Sheet + Apps Script tổng hợp số liệu Content SEO của fpt.vn theo **tuần (CN → T7)** và **tháng**: bài đăng, traffic, leads / gross / đơn online, ranking (Ahrefs) và bộ từ khóa follow (Spin editor). Đây là nguồn dữ liệu cho trang báo cáo Content SEO.
 
 - **File data:** `[DATA] BÁO CÁO CONTENT SEO - FPT.VN` (Google Sheet)
-- **Script:** [`src/BaoCaoSEO.gs`](src/BaoCaoSEO.gs) — phiên bản **2.0.3**
+- **Script:** [`src/BaoCaoSEO.gs`](src/BaoCaoSEO.gs) — phiên bản **2.1**
 - **Người phụ trách:** Huỳnh Hà
 
 | Tài liệu | Dành cho | Nội dung |
@@ -27,7 +27,8 @@ Google Sheet + Apps Script tổng hợp số liệu Content SEO của fpt.vn the
  Power BI Order 2 (Gross) ───────────dán→ RAW_GROSS   ├─ 🔄 Cập nhật kỳ ─→ BAI_DANG (kỳ mới nhất)
  Power BI Order 3 (Đơn online) ──────dán→ RAW_ONLINE  │                   LS_BAI   (bài × kỳ)
  Ahrefs Organic keywords ────────────dán→ RAW_AHREFS  │                   LS_KW    (KW follow × kỳ)
- Spin editor (KW follow) ────────────dán→ RAW_SPIN    ┘                   LS_TONG  (website / tin tức × kỳ)
+ Spin editor (KW follow) ────────────dán→ RAW_SPIN    │
+ Spin editor (KW chính bài đăng) ────dán→ RAW_SPIN_BAI┘                   LS_TONG  (website / tin tức × kỳ)
                                                                           TONG_HOP (bảng ngang 12 kỳ)
                                                       └─ bản sao RAW ──→ Drive "RAW ARCHIVE - Báo cáo SEO"
                                                                           (♻️ / 🔁 chạy lại từ đây)
@@ -55,7 +56,7 @@ Google Sheet + Apps Script tổng hợp số liệu Content SEO của fpt.vn the
 | 3 | Nhập **Từ ngày / Đến ngày** của GSC vào `RAW_GSC` ô **I1, I2** | |
 | 4 | Dán **Ahrefs** Organic keywords (export toàn bộ) vào `RAW_AHREFS` | |
 | 5 | Nhập **Ngày export Ahrefs** ở `CONFIG` | |
-| 6 | Dán **Spin editor** vào `RAW_SPIN` | Dán nhiều lần check nối tiếp được |
+| 6 | Dán **Spin editor**: bộ KW follow vào `RAW_SPIN`; KW chính của bài đăng (cột Keywords trong plan) vào `RAW_SPIN_BAI` | Dán nhiều lần check nối tiếp được |
 | 7 | **🔄 Cập nhật kỳ** → xác nhận kỳ | Lệch kỳ / thiếu file là chặn, không ghi gì |
 
 **Chưa có GSC** (sáng thứ Hai GSC chưa đủ ngày thứ Bảy) hoặc **hết lượt export Ahrefs**: xóa trắng tab RAW đó + để trống ô ngày → bỏ qua nguồn đó, ô ở `TONG_HOP` tô cam. Có dữ liệu thì bổ sung bằng **🧩 Cập nhật lẻ**.

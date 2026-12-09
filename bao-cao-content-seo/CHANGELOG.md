@@ -4,6 +4,7 @@ Ghi chú thay đổi của `src/BaoCaoSEO.gs`. Cột **Sau khi dán code** = vi�
 
 | Phiên bản | Ngày | Thay đổi | Sau khi dán code |
 |---|---|---|---|
+| 2.1 | 09/12/2026 | **Hạng từng bài lấy từ Spin editor** (tab mới `RAW_SPIN_BAI`) theo KW chính = cột Keywords của plan, cùng khung ngày như KW follow; không có → "Chưa check" (không dùng Ahrefs). Kỳ bắt đầu trước mốc ở CONFIG (mặc định 29/11/2026) giữ hạng Ahrefs. Thêm cờ **Rớt khỏi top 100**, **Vào top 100**, **Sai URL**; Δ trống khi có `>100`. LS_BAI thêm cột Nguồn hạng, KW chính, Ngày check hạng, URL đang rank; BAI_DANG thêm Nguồn hạng, URL đang rank. Cập nhật lẻ thêm phần "Hạng bài đăng — Spin" | ⚙️ Thiết lập file (tạo tab RAW_SPIN_BAI + dòng CONFIG mới) |
 | 2.0.3 | 07/12/2026 | Kỳ **tháng**: KW nào RAW_SPIN tháng không có lần check phù hợp thì lấy từ các lần check đã ghi ở LS_KW kỳ tuần (cùng rule tháng). Cột Nguồn ghi `Spin editor (từ tuần W…)`. Kỳ tháng không cần dán Spin riêng | ♻️ Chạy lại các kỳ tháng |
 | 2.0.2 | 07/12/2026 | Spin kỳ **tháng**: đúng ngày cuối tháng → lần gần nhất sau đó (≤ 7 ngày) → **không có thì lần muộn nhất trong tháng** (trước đây bỏ trống). Kỳ tuần không đổi | ♻️ Chạy lại các kỳ tháng |
 | 2.0.1 | 07/12/2026 | BAI_DANG **luôn được dựng lại** sau mọi lần chạy (Cập nhật kỳ, Cập nhật lẻ, Chạy lại, Làm lại toàn bộ) theo kỳ mới nhất trong LS_TONG, số lấy từ LS_BAI — không còn trường hợp bị trống. Thêm menu **📋 Dựng lại BAI_DANG** (không cần RAW) kèm báo cáo số dòng plan đọc được | Bấm 📋 Dựng lại BAI_DANG |

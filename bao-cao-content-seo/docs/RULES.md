@@ -1,6 +1,6 @@
 # Quy tắc tính
 
-Mọi quy tắc script đang áp dụng (phiên bản 2.0.3). Đổi quy tắc thì sửa cả file này.
+Mọi quy tắc script đang áp dụng (phiên bản 2.1). Đổi quy tắc thì sửa cả file này.
 
 ## 1. Kỳ báo cáo
 
@@ -20,7 +20,8 @@ Mọi quy tắc script đang áp dụng (phiên bản 2.0.3). Đổi quy tắc t
 | GSC | `RAW_GSC` I1:I2 đúng bằng kỳ | Chặn |
 | Ahrefs | Ngày export (CONFIG) trong kỳ hoặc trễ tối đa X ngày (mặc định 3) | Chặn |
 | Ahrefs ít hơn 15.000 KW | | Chỉ cảnh báo |
-| Spin | Không có lần check trong khung | Chỉ cảnh báo, KW ghi "Chưa check trong kỳ" |
+| Spin (RAW_SPIN) | Không có lần check trong khung | Chỉ cảnh báo, KW ghi "Chưa check trong kỳ" |
+| Spin bài đăng (RAW_SPIN_BAI) | Trống / không có lần check trong khung | Chỉ cảnh báo, hạng bài ghi "Chưa check" |
 
 ### Bỏ qua GSC / Ahrefs (chỉ ở 🔄 Cập nhật kỳ)
 
@@ -33,7 +34,7 @@ Mọi quy tắc script đang áp dụng (phiên bản 2.0.3). Đổi quy tắc t
 
 - RAW_GSC chỉ xét cột A → F.
 - Bỏ qua GSC: Traffic / Impressions để trống, "Nguồn traffic" = `Chưa có GSC`, không xét cờ "Traffic cao, 0 lead".
-- Bỏ qua Ahrefs: Top KW, Hạng, Ahrefs traffic, Số KW, KW Top 3/10/100 để trống; hạng bài = "Chưa có dữ liệu"; không tính Δ, không gắn Rớt / Tăng hạng; kỳ đó không dùng làm "Hạng trước Audit".
+- Bỏ qua Ahrefs: Top KW, Ahrefs traffic, Số KW, KW Top 3/10/100 để trống. Kỳ trước mốc Spin (mục 6) thì Hạng bài cũng trống ("Chưa có dữ liệu"), không tính Δ, không dùng làm "Hạng trước Audit". Kỳ từ mốc Spin: hạng bài không phụ thuộc Ahrefs.
 - `TONG_HOP`: ô của nguồn bị bỏ qua để trống, **tô cam** + ghi chú; ô tiêu đề kỳ cũng tô cam.
 - Bổ sung: CONFIG đúng kỳ → dán + nhập ngày → 🧩 Cập nhật lẻ → tick GSC / Ahrefs.
 
@@ -82,8 +83,18 @@ Mọi nguồn (plan, GSC, Power BI, Ahrefs, Spin) quy về **khóa bài**:
 | Phạm vi | Nguồn | Cách lấy |
 |---|---|---|
 | Website, tin tức | Ahrefs | Đếm KW Top 3 / 10 / 100 |
-| Từng bài | Ahrefs | KW mang nhiều traffic nhất của khóa bài (bằng nhau lấy hạng tốt hơn) + hạng KW đó. Không có KW nào → "Chưa có dữ liệu" (**không** tính rớt hạng) |
-| KW follow | Spin editor | Mục 7 |
+| Từng bài — kỳ **bắt đầu từ mốc** ở CONFIG (mặc định 29/11/2026) | Spin editor (`RAW_SPIN_BAI`) | Xem dưới |
+| Từng bài — kỳ **trước mốc** | Ahrefs (giữ như cũ) | KW mang nhiều traffic nhất của khóa bài + hạng KW đó. Không có → "Chưa có dữ liệu" |
+| KW follow | Spin editor (`RAW_SPIN`) | Mục 7 |
+
+### Hạng từng bài từ Spin editor
+
+- **KW chính** của bài = cột **Keywords** của lần đăng gần nhất trong file plan. Khớp với cột "Từ khóa" của RAW_SPIN_BAI, không phân biệt hoa thường.
+- Khung ngày check **như KW follow** (mục 7): Tuần lấy lần muộn nhất T3 → T2 tuần sau; Tháng: cuối tháng → gần nhất sau ≤ 7 ngày → muộn nhất trong tháng → KW không có thì lấy từ các lần check đã ghi ở LS_BAI kỳ tuần.
+- Hạng = Vị trí của KW chính (số, hoặc `>100`). URL đang rank = "Liên kết hiển thị".
+- Không tìm thấy KW chính → Hạng trống, Nguồn hạng = **"Chưa check"**. Không dùng Ahrefs thay thế.
+- Cột **Nguồn hạng** (LS_BAI, BAI_DANG): `Spin editor`, `Spin editor (từ tuần W…)`, `Chưa check` hoặc `Ahrefs` (kỳ trước mốc).
+- Hạng trước Audit có thể là số Ahrefs của kỳ trước mốc — dùng bình thường để so.
 
 ## 7. KW follow (Spin editor)
 
@@ -109,9 +120,12 @@ Mọi nguồn (plan, GSC, Power BI, Ahrefs, Spin) quy về **khóa bài**:
 | Traffic cao, 0 lead | Goal chứa "Lead" VÀ traffic kỳ ≥ ngưỡng VÀ leads = 0 (kỳ có GSC) | 500 |
 | Rớt hạng | Bài Audit: hạng kỳ này kém hơn hạng trước Audit từ X bậc | 5 |
 | Tăng hạng mạnh | Bài Audit: hạng kỳ này tốt hơn hạng trước Audit từ X bậc | 5 |
+| Rớt khỏi top 100 | Bài Audit: hạng trước Audit là số, kỳ này `>100` (Δ để trống) | |
+| Vào top 100 | Bài Audit: hạng trước Audit `>100`, kỳ này là số (Δ để trống) | |
+| Sai URL | KW chính đang rank một URL khác khóa bài (theo Spin) | |
 
 - **Hạng trước Audit** = hạng của khóa bài ở kỳ gần nhất (cùng loại kỳ) **kết thúc trước ngày đăng lại**, có hạng, lấy từ LS_BAI. Bài chưa từng có trong LS_BAI trước đó → trống.
-- Δ hạng = hạng trước − hạng hiện tại (dương = tăng hạng).
+- Δ hạng = hạng trước − hạng hiện tại (dương = tăng hạng). Một trong hai là `>100` hoặc trống → Δ để trống.
 
 ## 9. Ghi đè & thứ tự
 
