@@ -277,40 +277,41 @@ function renderOverviewWebsite(code){
   )}`;
 }
 
-/* ---------- Panel: Theo quản lý (Người giao) ---------- */
+/* ---------- Panel: Theo quản lý (Người giao) ----------
+   Rule: phần nào không có dữ liệu thì ẩn hẳn, không hiện placeholder —
+   nên hàm này tự bọc "section-block" trong chính nội dung trả về (thay
+   vì để renderSeoReportV12() bọc sẵn một khối rỗng khi không có gì). */
 function renderManagerPanel(code, manager){
   const d = pd(code);
   const posts = postsOfCode(code);
   const total = { count:posts.length, traffic:d.posts.traffic, leads:d.posts.leads, gross:0, don:0 };
   posts.forEach(p=>{ total.gross += p.gross||0; total.don += p.don||0; });
 
-  if(!posts.length){
-    return `<h3>Theo quản lý <span class="hint">(Người giao — kỳ ${d.label})</span></h3>
-      <div class="hint">Kỳ này chưa có bài nào được ghi "Ngày xuất bản" trong khoảng ${d.from}–${d.to} (hoặc chưa có dữ liệu LS_BAI tương ứng), nên chưa tách được theo quản lý.</div>`;
-  }
+  if(!posts.length) return ''; // kỳ chưa có roster chi tiết -> ẩn hẳn mục "Theo quản lý"
 
   if(!manager){
     const byManager = d.byManager;
+    if(!byManager.length) return '';
     const rows = byManager.map(m=>({label:m.nhanSu, val:m.traffic, pct:pct(m.traffic, total.traffic), sub:`${m.count} bài · ${m.leads} lead`}));
     const missing = MANAGERS.filter(m=>!byManager.some(x=>x.nhanSu===m));
-    return `<h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${d.label})</span></h3>
+    return `<div class="section-block">
+      <h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${d.label})</span></h3>
       ${rankList(rows, {suffix:' traffic'})}
       ${missing.length?`<div class="hint" style="margin-top:8px;">${missing.map(escapeHtml).join(', ')}: không phụ trách bài nào trong kỳ này.</div>`:''}
-      ${byManager.length?insightList([
+      ${insightList([
         {type:'info', tag:'Phân bổ·', text:`${byManager.length} quản lý phụ trách ${total.count} bài trong kỳ — <b>${byManager[0].nhanSu}</b> có traffic cao nhất (${fmtN(byManager[0].traffic)}, ${pct(byManager[0].traffic,total.traffic).toFixed(1)}% tổng).`},
-      ]):''}`;
+      ])}
+    </div>`;
   }
 
   const mine = posts.filter(p=>p.nhanSu===manager);
-  if(!mine.length){
-    return `<h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${d.label})</span></h3>
-      <div class="insight-list"><div class="insight-row info"><div class="insight-icon">i</div><div class="insight-body"><span class="insight-tag">Không có dữ liệu·</span><b>${escapeHtml(manager)}</b> không phụ trách bài nào trong kỳ ${d.label} (file thật không có bài nào gán cho người này ở kỳ này).</div></div></div>`;
-  }
+  if(!mine.length) return ''; // quản lý này không có bài nào trong kỳ -> ẩn hẳn
   const sumTraffic = mine.reduce((s,p)=>s+(p.traffic||0),0);
   const sumLeads = mine.reduce((s,p)=>s+(p.leads||0),0);
   const sumGross = mine.reduce((s,p)=>s+(p.gross||0),0);
   const sumDon = mine.reduce((s,p)=>s+(p.don||0),0);
-  return `<h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${d.label})</span></h3>
+  return `<div class="section-block">
+    <h3>Theo quản lý <span class="hint">(Người giao — bài đăng trong kỳ ${d.label})</span></h3>
     ${statRow(
       statCard({label:'SỐ BÀI', value:mine.length, noCompare:true, cls:'accent', icon:iconDoc(), caption:`${pct(mine.length,total.count).toFixed(1)}% tổng ${total.count} bài`}) +
       statCard({label:'TRAFFIC', value:sumTraffic, noCompare:true, cls:'st-assigned', icon:iconTraffic(), caption:`${pct(sumTraffic,total.traffic).toFixed(1)}% tổng traffic`}) +
@@ -321,7 +322,8 @@ function renderManagerPanel(code, manager){
     ${rankList(mine.slice().sort((a,b)=>b.traffic-a.traffic).map(p=>({label:p.title, val:p.traffic, sub:p.leads?`${p.leads} lead`:''})), {scroll: mine.length>10})}
     ${insightList([
       {type: pct(sumTraffic,total.traffic)>=pct(mine.length,total.count)?'good':'info', tag:'So với tổng·', text:`${escapeHtml(manager)} phụ trách <b>${pct(mine.length,total.count).toFixed(1)}%</b> số bài nhưng đóng góp <b>${pct(sumTraffic,total.traffic).toFixed(1)}%</b> traffic và <b>${pct(sumLeads,total.leads).toFixed(1)}%</b> leads của cả kỳ.`},
-    ])}`;
+    ])}
+  </div>`;
 }
 
 /* ---------- Kết luận & đề xuất chung (theo kỳ đang chọn) ---------- */
@@ -386,7 +388,7 @@ function renderSeoReportV12(){
 
   <div class="section-block" id="overviewWrap">${renderOverviewWebsite(selectedPeriodCode)}</div>
 
-  <div class="section-block" id="managerPanelWrap">${renderManagerPanel(selectedPeriodCode, selectedManager)}</div>
+  <div id="managerPanelWrap">${renderManagerPanel(selectedPeriodCode, selectedManager)}</div>
 
   <div id="sectionsWrap">${renderSections(selectedPeriodCode)}</div>
 
@@ -413,12 +415,10 @@ function renderSection1Posts(code, manager){
   if(!manager){
     const byGroup = d.byGroup;
     const t = d.posts, tPrev = d.prevPosts;
-    if(!t.count){
-      return `<div class="section-block">
-        <h3>1. Bài viết trong kỳ <span class="hint">(bài đăng trong kỳ ${d.from}–${d.to})</span></h3>
-        <div class="hint">Kỳ này chưa có bài nào được ghi "Ngày xuất bản" trong khoảng ${d.from}–${d.to} (hoặc chưa có dữ liệu LS_BAI tương ứng).</div>
-      </div>`;
-    }
+    // Ẩn theo roster chi tiết (postsList), không chỉ theo số tổng d.posts.count:
+    // nếu kỳ có số tổng từ LS_TONG nhưng chưa join được chi tiết từng bài
+    // (LS_BAI), các phần theo nhóm/bullet bên dưới cũng không có gì để hiện.
+    if(!postsOfCode(code).length) return '';
     const leader = byGroup.length ? byGroup[0] : null;
     const leadsLeader = byGroup.length ? byGroup.slice().sort((a,b)=>b.leads-a.leads)[0] : null;
     const bullets = [];
@@ -450,6 +450,7 @@ function renderSection1Posts(code, manager){
   }
   const posts = scopedPosts(code, manager);
   const t = aggTotals(posts);
+  if(!t.count) return ''; // quản lý này không có bài nào trong kỳ -> ẩn hẳn mục 1
   const byGroup = aggByGroup(posts);
   const topGroup = byGroup[0];
   const totalCount = postsOfCode(code).length;
@@ -477,24 +478,37 @@ function renderSection1Posts(code, manager){
   </div>`;
 }
 
-/* ---------- Section 2: Ranking ---------- */
+/* ---------- Section 2: Ranking ----------
+   Rule: mỗi mục con (2.1/2.2/2.3) chỉ hiện khi kỳ đang chọn THẬT SỰ có
+   dữ liệu tương ứng; nếu cả 3 đều không có thì ẩn hẳn cả mục 2. */
 function renderSection2Ranking(code, manager){
   const d = pd(code);
   const share = newsShareForCode(code);
   const kwD = d.prevKwFollow ? (d.kwFollow.top3 - d.prevKwFollow.top3) : null;
   const rb = manager ? aggRankBucket(scopedPosts(code, manager)) : d.rankBucket;
   const bucketTotal = rb.top3+rb.top10+rb.unranked;
-  return `<div class="section-block">
-    <h3>2. Ranking <span class="hint">(KW follow cố định · tổng website vs trang tin tức · bài đăng trong kỳ ${d.label})</span></h3>
+  const hasKwFollow = d.kwFollow.total > 0;
+  const hasAhrefs = d.website.kwTop3 !== '' && d.website.kwTop3 != null;
 
+  const parts = [];
+  const bullets = [];
+
+  if(hasKwFollow){
+    parts.push(`
     <div class="subhead">2.1 Nhóm từ khoá follow định kỳ cố định (${d.kwFollow.total} từ khoá) <span class="hint">— số liệu chung toàn kỳ, không theo quản lý (từ khoá không gắn với 1 người viết)</span></div>
     ${statRow(
       statCard({label:'Top 3', value:d.kwFollow.top3, cur:d.kwFollow.top3, prev:d.prevKwFollow&&d.prevKwFollow.top3, cls:'st-approved', icon:iconCheckCircle()}) +
       statCard({label:'Top 10', value:d.kwFollow.top10, cur:d.kwFollow.top10, prev:d.prevKwFollow&&d.prevKwFollow.top10, cls:'st-assigned', icon:iconEye()}) +
       statCard({label:'Sai URL', value:d.kwFollow.saiUrl, cur:d.kwFollow.saiUrl, prev:d.prevKwFollow&&d.prevKwFollow.saiUrl, cls:'st-fix', icon:iconWarningSmall()})
     )}
-    ${renderKwDetailToggle(code)}
+    ${renderKwDetailToggle(code)}`);
+    bullets.push(kwD!=null
+      ? {type: kwD<0?'bad':'good', tag:'KW follow·', text:`Top 3 ${kwD>=0?'tăng':'giảm'} từ ${d.prevKwFollow.top3} lên ${d.kwFollow.top3}/${d.kwFollow.total}; còn <b>${d.kwFollow.saiUrl} từ khoá Sai URL</b> — cần rà redirect/nội dung.`}
+      : {type:'info', tag:'KW follow·', text:`Kỳ sớm nhất có dữ liệu KW follow nên chưa có kỳ trước để so sánh.`});
+  }
 
+  if(hasAhrefs){
+    parts.push(`
     <div class="subhead">2.2 Ranking tổng website vs trang tin tức (kỳ ${d.from}–${d.to}) <span class="hint">— số liệu chung toàn kỳ, không theo quản lý</span></div>
     <div class="hero-split">
       ${donutMini(
@@ -502,91 +516,116 @@ function renderSection2Ranking(code, manager){
         [{color:'var(--accent-strong)', label:'Tin tức trong Top 3', val:share.cur.kwTop3.toFixed(1)+'%'}]
       )}
       <div class="stat-caption" style="font-size:12.5px;">Tin tức chiếm <b>${share.cur.kwTop3.toFixed(1)}%</b> KW Top 3 và <b>${share.cur.kwTop10.toFixed(1)}%</b> KW Top 10 của toàn website${share.prev?` (kỳ trước: ${share.prev.kwTop3.toFixed(1)}% / ${share.prev.kwTop10.toFixed(1)}%)`:''}.</div>
-    </div>
+    </div>`);
+    bullets.push({type:'info', tag:'Sức mạnh content·', text:`Trang tin tức chiếm <b>${share.cur.kwTop3.toFixed(0)}%</b> Top 3 và <b>${share.cur.kwTop10.toFixed(0)}%</b> Top 10 của toàn site.`});
+  }
 
+  if(bucketTotal>0){
+    parts.push(`
     <div class="subhead">2.3 Ranking của ${bucketTotal} bài viết trong kỳ (tính theo URL duy nhất)${manager?` <span class="hint">— đang lọc theo quản lý: <b>${escapeHtml(manager)}</b></span>`:''}</div>
     <div class="hero-split">
       ${donutBig(
         [{val:rb.top3, color:'var(--st-approved)'}, {val:rb.top10, color:'var(--st-assigned)'}, {val:rb.unranked, color:'var(--border)'}],
         [{color:'var(--st-approved)', label:'Top 3', val:rb.top3}, {color:'var(--st-assigned)', label:'Top 4–10', val:rb.top10}, {color:'var(--border)', label:'Chưa vào Top 10', val:rb.unranked}]
       )}
-      <div class="stat-caption" style="font-size:12.5px;">${bucketTotal ? `<b>${rb.top3} bài</b> đã vào Top 3${manager?` (của ${escapeHtml(manager)})`:''}, còn <b>${rb.unranked} bài</b> chưa có hạng.` : 'Chưa có bài nào trong kỳ này để xếp hạng.'}</div>
-    </div>
+      <div class="stat-caption" style="font-size:12.5px;"><b>${rb.top3} bài</b> đã vào Top 3${manager?` (của ${escapeHtml(manager)})`:''}, còn <b>${rb.unranked} bài</b> chưa có hạng.</div>
+    </div>`);
+  }
 
-    ${insightList([
-      kwD!=null ? {type: kwD<0?'bad':'good', tag:'KW follow·', text:`Top 3 ${kwD>=0?'tăng':'giảm'} từ ${d.prevKwFollow.top3} lên ${d.kwFollow.top3}/${d.kwFollow.total}; còn <b>${d.kwFollow.saiUrl} từ khoá Sai URL</b> — cần rà redirect/nội dung.`} : {type:'info', tag:'KW follow·', text:`Kỳ sớm nhất có dữ liệu KW follow nên chưa có kỳ trước để so sánh.`},
-      {type:'info', tag:'Sức mạnh content·', text:`Trang tin tức chiếm <b>${share.cur.kwTop3.toFixed(0)}%</b> Top 3 và <b>${share.cur.kwTop10.toFixed(0)}%</b> Top 10 của toàn site.`},
-    ])}
+  if(!parts.length) return ''; // kỳ này không có dữ liệu ranking nào -> ẩn hẳn mục 2
+
+  return `<div class="section-block">
+    <h3>2. Ranking <span class="hint">(KW follow cố định · tổng website vs trang tin tức · bài đăng trong kỳ ${d.label})</span></h3>
+    ${parts.join('')}
+    ${bullets.length?insightList(bullets):''}
   </div>`;
 }
 
-/* ---------- Section 3: Traffic ---------- */
+/* ---------- Section 3: Traffic ----------
+   "Toàn website"/"Trang tin tức" luôn có số liệu cấp kỳ (không phụ
+   thuộc roster) nên luôn hiện; phần gắn với bài đăng (thẻ "Bài đăng
+   trong kỳ", top-list, bullet liên quan) chỉ hiện khi có bài. */
 function renderSection3Traffic(code, manager){
   const d = pd(code);
   const posts = scopedPosts(code, manager);
+  // hasPosts: dựa trên ROSTER chi tiết (postsList), không dựa trên số
+  // tổng cấp kỳ (d.posts.count) — vì top-list/bullet dưới đây cần tên
+  // bài cụ thể, chỉ roster mới có; nếu dựa vào số tổng mà roster rỗng
+  // sẽ bị lệch (đọc topList[0] khi mảng rỗng -> lỗi).
+  const hasPosts = posts.length>0;
   const t = manager ? aggTotals(posts) : d.posts;
   const topList = posts.slice().sort((a,b)=>b.traffic-a.traffic).slice(0,20);
   const bullets = [];
-  if(manager){
-    bullets.push({type:'info', tag:'Theo quản lý·', text:`${escapeHtml(manager)} đóng góp <b>${pct(t.traffic,d.posts.traffic||1).toFixed(1)}%</b> traffic bài đăng trong kỳ (${fmtN(t.traffic)}/${fmtN(d.posts.traffic)}).`});
-  } else if(topList.length){
-    bullets.push(d.prevPosts
-      ? {type: deltaPct(d.posts.traffic,d.prevPosts.traffic)>=0?'good':'bad', tag:'Nổi bật·', text:`Traffic từ bài đăng trong kỳ ${deltaPct(d.posts.traffic,d.prevPosts.traffic)>=0?'tăng':'giảm'} <b>${absPct(deltaPct(d.posts.traffic,d.prevPosts.traffic))}</b> so kỳ trước — chủ yếu nhờ bài "<b>${escapeHtml(topList[0].title)}</b>" (${fmtN(topList[0].traffic)} traffic).`}
-      : {type:'info', tag:'Nổi bật·', text:`Bài nhiều traffic nhất kỳ: "<b>${escapeHtml(topList[0].title)}</b>" (${fmtN(topList[0].traffic)} traffic).`});
-    bullets.push({type:'info', tag:'Bối cảnh·', text:`Traffic bài-đăng-trong-kỳ chiếm <b>${pct(d.posts.traffic,d.news.traffic||1).toFixed(1)}%</b> traffic trang tin tức — phần còn lại đến từ bài các kỳ trước (tích luỹ dài hạn).`});
+  if(hasPosts){
+    if(manager){
+      bullets.push({type:'info', tag:'Theo quản lý·', text:`${escapeHtml(manager)} đóng góp <b>${pct(t.traffic,d.posts.traffic||1).toFixed(1)}%</b> traffic bài đăng trong kỳ (${fmtN(t.traffic)}/${fmtN(d.posts.traffic)}).`});
+    } else {
+      bullets.push(d.prevPosts
+        ? {type: deltaPct(d.posts.traffic,d.prevPosts.traffic)>=0?'good':'bad', tag:'Nổi bật·', text:`Traffic từ bài đăng trong kỳ ${deltaPct(d.posts.traffic,d.prevPosts.traffic)>=0?'tăng':'giảm'} <b>${absPct(deltaPct(d.posts.traffic,d.prevPosts.traffic))}</b> so kỳ trước — chủ yếu nhờ bài "<b>${escapeHtml(topList[0].title)}</b>" (${fmtN(topList[0].traffic)} traffic).`}
+        : {type:'info', tag:'Nổi bật·', text:`Bài nhiều traffic nhất kỳ: "<b>${escapeHtml(topList[0].title)}</b>" (${fmtN(topList[0].traffic)} traffic).`});
+      bullets.push({type:'info', tag:'Bối cảnh·', text:`Traffic bài-đăng-trong-kỳ chiếm <b>${pct(d.posts.traffic,d.news.traffic||1).toFixed(1)}%</b> traffic trang tin tức — phần còn lại đến từ bài các kỳ trước (tích luỹ dài hạn).`});
+    }
   }
   return `<div class="section-block">
-    <h3>3. Traffic <span class="hint">(toàn website · trang tin tức · bài đăng trong kỳ${manager?` — bài đăng đang lọc theo quản lý ${escapeHtml(manager)}`:''})</span></h3>
+    <h3>3. Traffic <span class="hint">(toàn website · trang tin tức${hasPosts?' · bài đăng trong kỳ':''}${manager&&hasPosts?` — bài đăng đang lọc theo quản lý ${escapeHtml(manager)}`:''})</span></h3>
     ${statRow(
       statCard({label:'Toàn website', value:d.website.traffic, cur:d.website.traffic, prev:d.prevWebsite&&d.prevWebsite.traffic, cls:'st-progress', icon:iconGlobe()}) +
       statCard({label:'Trang tin tức', value:d.news.traffic, cur:d.news.traffic, prev:d.prevNews&&d.prevNews.traffic, cls:'accent', icon:iconTraffic()}) +
-      ( manager
+      ( hasPosts ? ( manager
         ? statCard({label:'Bài đăng trong kỳ', value:t.traffic, noCompare:true, cls:'st-fixed', icon:iconDoc(), caption:`${pct(t.traffic,d.posts.traffic||1).toFixed(1)}% tổng traffic bài đăng`})
         : statCard({label:'Bài đăng trong kỳ', value:d.posts.traffic, cur:d.posts.traffic, prev:d.prevPosts&&d.prevPosts.traffic, cls:'st-fixed', icon:iconDoc()})
-      )
+      ) : '' )
     )}
-    <div class="subhead">Top bài viết nhiều traffic nhất kỳ này${manager?` — ${escapeHtml(manager)}`:''} <span class="hint">(top 10, cuộn để xem thêm)</span></div>
-    ${topList.length ? rankList(topList.map(p=>({label:p.title, val:p.traffic})), {scroll:true}) : `<div class="hint">Không có bài nào.</div>`}
-    ${insightList(bullets)}
+    ${hasPosts?`<div class="subhead">Top bài viết nhiều traffic nhất kỳ này${manager?` — ${escapeHtml(manager)}`:''} <span class="hint">(top 10, cuộn để xem thêm)</span></div>
+    ${rankList(topList.map(p=>({label:p.title, val:p.traffic})), {scroll:true})}`:''}
+    ${bullets.length?insightList(bullets):''}
   </div>`;
 }
 
-/* ---------- Section 4: Leads ---------- */
+/* ---------- Section 4: Leads ----------
+   Tương tự Section 3: "Toàn website"/"Trang tin tức" luôn hiện; thẻ
+   "Bài đăng trong kỳ" và cụm "Leads theo nhóm chủ đề" chỉ hiện khi có
+   bài trong phạm vi đang chọn. */
 function renderSection4Leads(code, manager){
   const d = pd(code);
   const posts = scopedPosts(code, manager);
+  // hasPosts: dựa trên roster chi tiết, lý do như renderSection3Traffic
+  const hasPosts = posts.length>0;
   const t = manager ? aggTotals(posts) : d.posts;
   const bullets = [];
-  if(manager){
-    bullets.push({type: t.leads>0?'good':'info', tag:'Theo quản lý·', text: t.leads>0 ? `${escapeHtml(manager)} đóng góp <b>${t.leads}/${d.posts.leads}</b> lead từ bài đăng trong kỳ (${pct(t.leads,d.posts.leads||1).toFixed(1)}%).` : `${escapeHtml(manager)} chưa có lead nào từ bài đăng trong kỳ này.`});
-  } else {
-    const byGroup = aggByGroup(posts);
-    const leadsLeader = byGroup.length ? byGroup.slice().sort((a,b)=>b.leads-a.leads)[0] : null;
-    if(leadsLeader && leadsLeader.leads>0){
-      bullets.push({type:'good', tag:'Nguồn lead·', text:`Leads từ bài đăng trong kỳ chủ yếu từ nhóm <b>${escapeHtml(leadsLeader.group)}</b> (${leadsLeader.leads}/${t.leads||leadsLeader.leads} leads).`});
-    }
-    const zeroLeadGroups = byGroup.filter(g=>g.leads===0 && g.traffic>0).map(g=>g.group).slice(0,4);
-    if(zeroLeadGroups.length){
-      bullets.push({type:'info', tag:'Phù hợp vai trò·', text:`Các nhóm traffic cao nhưng gần như không tạo lead trong kỳ: <b>${zeroLeadGroups.map(escapeHtml).join(', ')}</b> — phù hợp nếu đây là content Goal=Traffic.`});
-    }
-    if(d.prevNews){
-      const nd = deltaPct(d.news.leads,d.prevNews.leads);
-      bullets.push({type: nd<0?'bad':'good', tag:'Cần lưu ý·', text:`Tổng leads trang tin tức ${nd<0?'giảm nhẹ':'tăng'} so kỳ trước — ${nd<0?'tỷ lệ chuyển đổi traffic→lead đang giảm, cần rà CTA.':'duy trì đà này.'}`});
+  if(hasPosts){
+    if(manager){
+      bullets.push({type: t.leads>0?'good':'info', tag:'Theo quản lý·', text: t.leads>0 ? `${escapeHtml(manager)} đóng góp <b>${t.leads}/${d.posts.leads}</b> lead từ bài đăng trong kỳ (${pct(t.leads,d.posts.leads||1).toFixed(1)}%).` : `${escapeHtml(manager)} chưa có lead nào từ bài đăng trong kỳ này.`});
+    } else {
+      const byGroup = aggByGroup(posts);
+      const leadsLeader = byGroup.length ? byGroup.slice().sort((a,b)=>b.leads-a.leads)[0] : null;
+      if(leadsLeader && leadsLeader.leads>0){
+        bullets.push({type:'good', tag:'Nguồn lead·', text:`Leads từ bài đăng trong kỳ chủ yếu từ nhóm <b>${escapeHtml(leadsLeader.group)}</b> (${leadsLeader.leads}/${t.leads||leadsLeader.leads} leads).`});
+      }
+      const zeroLeadGroups = byGroup.filter(g=>g.leads===0 && g.traffic>0).map(g=>g.group).slice(0,4);
+      if(zeroLeadGroups.length){
+        bullets.push({type:'info', tag:'Phù hợp vai trò·', text:`Các nhóm traffic cao nhưng gần như không tạo lead trong kỳ: <b>${zeroLeadGroups.map(escapeHtml).join(', ')}</b> — phù hợp nếu đây là content Goal=Traffic.`});
+      }
     }
   }
+  if(d.prevNews){
+    const nd = deltaPct(d.news.leads,d.prevNews.leads);
+    bullets.push({type: nd<0?'bad':'good', tag:'Cần lưu ý·', text:`Tổng leads trang tin tức ${nd<0?'giảm nhẹ':'tăng'} so kỳ trước — ${nd<0?'tỷ lệ chuyển đổi traffic→lead đang giảm, cần rà CTA.':'duy trì đà này.'}`});
+  }
+  const leadsDetail = hasPosts ? renderLeadsByGroupDetail(code, manager) : '';
   return `<div class="section-block">
-    <h3>4. Leads <span class="hint">(toàn website · trang tin tức · bài đăng trong kỳ${manager?` — bài đăng đang lọc theo quản lý ${escapeHtml(manager)}`:''})</span></h3>
+    <h3>4. Leads <span class="hint">(toàn website · trang tin tức${hasPosts?' · bài đăng trong kỳ':''}${manager&&hasPosts?` — bài đăng đang lọc theo quản lý ${escapeHtml(manager)}`:''})</span></h3>
     ${statRow(
       statCard({label:'Toàn website', value:d.website.leads, cur:d.website.leads, prev:d.prevWebsite&&d.prevWebsite.leads, cls:'st-progress', icon:iconGlobe()}) +
       statCard({label:'Trang tin tức', value:d.news.leads, cur:d.news.leads, prev:d.prevNews&&d.prevNews.leads, cls:'accent', icon:iconLeads()}) +
-      ( manager
+      ( hasPosts ? ( manager
         ? statCard({label:'Bài đăng trong kỳ', value:t.leads, noCompare:true, cls:'st-fixed', icon:iconDoc(), caption:`${pct(t.leads,d.posts.leads||1).toFixed(1)}% tổng leads bài đăng`})
         : statCard({label:'Bài đăng trong kỳ', value:d.posts.leads, cur:d.posts.leads, prev:d.prevPosts&&d.prevPosts.leads, cls:'st-fixed', icon:iconDoc()})
-      )
+      ) : '' )
     )}
-    <div class="subhead">Leads theo nhóm chủ đề (bài đăng trong kỳ${manager?` — ${escapeHtml(manager)}`:''}) <span class="hint">— bấm vào từng nhóm để xem bài cụ thể</span></div>
-    ${renderLeadsByGroupDetail(code, manager)}
-    ${insightList(bullets)}
+    ${leadsDetail?`<div class="subhead">Leads theo nhóm chủ đề (bài đăng trong kỳ${manager?` — ${escapeHtml(manager)}`:''}) <span class="hint">— bấm vào từng nhóm để xem bài cụ thể</span></div>
+    ${leadsDetail}`:''}
+    ${bullets.length?insightList(bullets):''}
   </div>`;
 }
 
@@ -594,6 +633,7 @@ function renderSection4Leads(code, manager){
 function renderLeadsByGroupDetail(code, manager){
   const scoped = scopedPosts(code, manager);
   const groups = aggByGroup(scoped).filter(g=>g.leads>0).sort((a,b)=>b.leads-a.leads);
+  if(!groups.length) return ''; // kỳ/quản lý này không có nhóm nào có lead -> ẩn hẳn
   const rows = groups.map((g)=>{
     const posts = scoped.filter(p=>p.group===g.group && p.leads>0).sort((a,b)=>b.leads-a.leads);
     const postRows = posts.map(p=>`<tr>
@@ -625,6 +665,7 @@ function renderLeadsByGroupDetail(code, manager){
 function renderKwDetailToggle(code){
   const d = pd(code);
   const kws = d.kwFollowList || [];
+  if(!kws.length) return ''; // phòng vệ: không có từ khoá chi tiết -> ẩn toggle
   function bucketLabel(k){
     if(k.status!=='Đúng URL') return {cls:'bad', txt:'Sai URL'};
     if(k.rank==null) return {cls:'neutral', txt:'Chưa check'};
@@ -659,6 +700,7 @@ function renderKwDetailToggle(code){
 let seoFilterState = { group:'', pic:'', alert:'' };
 function renderSection5Table(code){
   const totalPosts = postsOfCode(code);
+  if(!totalPosts.length) return ''; // kỳ chưa có bài nào -> ẩn hẳn mục 5 (filter ra 0 bài do chọn quản lý thì vẫn hiện bảng rỗng như cũ, đây là tương tác lọc bình thường, không phải thiếu dữ liệu)
   const scoped = scopedPosts(code, selectedManager);
   const groups = [...new Set(scoped.map(p=>p.group))].sort();
   const pics = [...new Set(scoped.map(p=>p.pic))].sort();
