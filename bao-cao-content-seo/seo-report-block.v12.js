@@ -147,6 +147,12 @@ function insightList(items){
 const SEO_HIGH_TRAFFIC_THRESHOLD = R.config.trafficAlertThreshold;
 const SEO_RANK_DELTA_THRESHOLD = R.config.rankDeltaThreshold;
 function postAlertTags(p){
+  // v2.1: ưu tiên "Cảnh báo" do chính sheet tính sẵn (docs/RULES.md mục 8) —
+  // gồm cả "Sai URL", "Rớt khỏi top 100", "Vào top 100" mà report không tự
+  // suy ra được nếu chỉ có số Hạng (những trường hợp này Δ hạng để trống).
+  // Chỉ tự tính lại (như trước) cho data CŨ chưa có cột "Cảnh báo" (kỳ chưa
+  // chạy lại theo rule 2.1).
+  if(p.serverWarnings && p.serverWarnings.length) return p.serverWarnings.slice();
   const tags = [];
   if((p.traffic||0) >= SEO_HIGH_TRAFFIC_THRESHOLD && (p.leads||0) === 0 && p.goal === 'Lead'){
     tags.push('Traffic cao, 0 lead');
@@ -521,6 +527,14 @@ function renderSection2Ranking(code, manager){
   }
 
   if(bucketTotal>0){
+    // v2.1: hạng từng bài có thể đến từ Spin editor (kỳ mới) hoặc Ahrefs (kỳ
+    // trước mốc CONFIG) — hiện rõ nguồn để biết số đang xem đáng tin tới đâu,
+    // nhất là trong giai đoạn chuyển đổi 2 nguồn.
+    const rankSourcePosts = manager ? scopedPosts(code, manager) : postsOfCode(code);
+    const srcCounts = {};
+    rankSourcePosts.forEach(p=>{ const s = p.rankSource || 'Chưa rõ nguồn'; srcCounts[s] = (srcCounts[s]||0) + 1; });
+    const srcOrder = Object.keys(srcCounts).sort((a,b)=>srcCounts[b]-srcCounts[a]);
+    const srcLine = srcOrder.length ? `Nguồn hạng: ${srcOrder.map(s=>`${escapeHtml(s)} <b>${srcCounts[s]}</b>`).join(' · ')}.` : '';
     parts.push(`
     <div class="subhead">2.3 Ranking của ${bucketTotal} bài viết trong kỳ (tính theo URL duy nhất)${manager?` <span class="hint">— đang lọc theo quản lý: <b>${escapeHtml(manager)}</b></span>`:''}</div>
     <div class="hero-split">
@@ -528,7 +542,7 @@ function renderSection2Ranking(code, manager){
         [{val:rb.top3, color:'var(--st-approved)'}, {val:rb.top10, color:'var(--st-assigned)'}, {val:rb.unranked, color:'var(--border)'}],
         [{color:'var(--st-approved)', label:'Top 3', val:rb.top3}, {color:'var(--st-assigned)', label:'Top 4–10', val:rb.top10}, {color:'var(--border)', label:'Chưa vào Top 10', val:rb.unranked}]
       )}
-      <div class="stat-caption" style="font-size:12.5px;"><b>${rb.top3} bài</b> đã vào Top 3${manager?` (của ${escapeHtml(manager)})`:''}, còn <b>${rb.unranked} bài</b> chưa có hạng.</div>
+      <div class="stat-caption" style="font-size:12.5px;"><b>${rb.top3} bài</b> đã vào Top 3${manager?` (của ${escapeHtml(manager)})`:''}, còn <b>${rb.unranked} bài</b> chưa có hạng.${srcLine?`<br>${srcLine}`:''}</div>
     </div>`);
   }
 
@@ -666,9 +680,17 @@ function renderKwDetailToggle(code){
   const d = pd(code);
   const kws = d.kwFollowList || [];
   if(!kws.length) return ''; // phòng vệ: không có từ khoá chi tiết -> ẩn toggle
+  // Trạng thái đọc thẳng từ "Tình trạng URL" do sheet tính sẵn (docs/RULES.md
+  // mục 7: Đúng URL / Sai URL / Ngoài Top 100 / Chưa có URL mục tiêu / Chưa
+  // check trong kỳ) — trước đây code coi "khác Đúng URL" = "Sai URL" là SAI,
+  // vì "Ngoài Top 100"/"Chưa check trong kỳ" không phải lỗi sai URL.
   function bucketLabel(k){
-    if(k.status!=='Đúng URL') return {cls:'bad', txt:'Sai URL'};
-    if(k.rank==null) return {cls:'neutral', txt:'Chưa check'};
+    const s = k.status || '';
+    if(s === 'Sai URL') return {cls:'bad', txt:'Sai URL'};
+    if(s === 'Ngoài Top 100') return {cls:'neutral', txt:'Ngoài Top 100'};
+    if(s === 'Chưa có URL mục tiêu') return {cls:'neutral', txt:'Chưa có URL mục tiêu'};
+    if(s === 'Chưa check trong kỳ') return {cls:'neutral', txt:'Chưa check trong kỳ'};
+    if(k.rank==null) return {cls:'neutral', txt: k.rankLabel || 'Chưa check'};
     if(k.rank<=3) return {cls:'good', txt:'Top 3'};
     if(k.rank<=10) return {cls:'warn', txt:'Top 10'};
     return {cls:'neutral', txt:'Ngoài Top 10'};
@@ -681,10 +703,10 @@ function renderKwDetailToggle(code){
     return `<tr>
       <td>${escapeHtml(k.kw)}</td>
       <td class="num">${fmtN(k.vol)}</td>
-      <td class="num">${k.rank!=null?k.rank:'—'}</td>
+      <td class="num">${k.rank!=null?k.rank:(k.rankLabel?escapeHtml(k.rankLabel):'—')}</td>
       <td class="num">${k.rankPrev!=null?k.rankPrev:'—'}</td>
       <td class="${dCls}">${dTxt}</td>
-      <td><span class="alert-tag ${b.cls}">${b.txt}</span></td>
+      <td><span class="alert-tag ${b.cls}">${escapeHtml(b.txt)}</span></td>
     </tr>`;
   }).join('');
   return `<details class="kw-detail">
@@ -704,16 +726,24 @@ function renderSection5Table(code){
   const scoped = scopedPosts(code, selectedManager);
   const groups = [...new Set(scoped.map(p=>p.group))].sort();
   const pics = [...new Set(scoped.map(p=>p.pic))].sort();
-  const hiTraffic = scoped.filter(p=>p.tags.includes('Traffic cao, 0 lead')).length;
-  const dropped = scoped.filter(p=>p.tags.includes('Rớt hạng')).length;
-  const risen = scoped.filter(p=>p.tags.includes('Tăng hạng mạnh')).length;
-  const normal = scoped.length - hiTraffic - dropped - risen;
+  // v2.1: đếm theo TỪNG loại cảnh báo thật có trong kỳ (không hard-code 3
+  // loại cũ nữa) — rule sheet có thể thêm loại cảnh báo mới bất kỳ lúc nào
+  // (vd "Sai URL", "Rớt khỏi top 100", "Vào top 100" theo Spin editor) mà
+  // không cần sửa code ở đây. "Bình thường" = bài không có cảnh báo nào
+  // (đếm trực tiếp, không trừ dồn như công thức cũ — tránh sai khi 1 bài
+  // dính nhiều cảnh báo cùng lúc).
+  const GOOD_TAGS = ['Tăng hạng mạnh', 'Vào top 100'];
+  const tagCounts = {};
+  let normal = 0;
+  scoped.forEach(p=>{
+    if(!p.tags.length){ normal++; return; }
+    p.tags.forEach(t=>{ tagCounts[t] = (tagCounts[t]||0) + 1; });
+  });
+  const tagOrder = Object.keys(tagCounts).sort((a,b)=>tagCounts[b]-tagCounts[a]);
   return `<div class="section-block">
     <h3>5. Đánh giá &amp; đề xuất <span class="hint">(${totalPosts.length} bài đăng trong kỳ — lọc theo danh mục / người viết / cảnh báo${selectedManager?`; đang theo quản lý: <b>${escapeHtml(selectedManager)}</b> (${scoped.length} bài)`:''})</span></h3>
     <div class="status-chip-row">
-      <div class="status-chip bad"><span class="dot"></span>Traffic cao, 0 lead: <b>${hiTraffic}</b></div>
-      <div class="status-chip bad"><span class="dot"></span>Rớt hạng: <b>${dropped}</b></div>
-      <div class="status-chip good"><span class="dot"></span>Tăng hạng mạnh: <b>${risen}</b></div>
+      ${tagOrder.map(t=>`<div class="status-chip ${GOOD_TAGS.includes(t)?'good':'bad'}"><span class="dot"></span>${escapeHtml(t)}: <b>${tagCounts[t]}</b></div>`).join('')}
       <div class="status-chip neutral"><span class="dot"></span>Bình thường: <b>${normal}</b></div>
     </div>
     <div class="filter-row">
@@ -727,9 +757,7 @@ function renderSection5Table(code){
       </select>
       <select class="seo-filter" id="f-alert" onchange="onSeoFilterChange(this,'alert')">
         <option value="">Tất cả cảnh báo</option>
-        <option value="Traffic cao, 0 lead">Traffic cao, 0 lead</option>
-        <option value="Rớt hạng">Rớt hạng</option>
-        <option value="Tăng hạng mạnh">Tăng hạng mạnh</option>
+        ${tagOrder.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('')}
       </select>
       <div class="filter-count" id="seoFilterCount"></div>
     </div>
@@ -755,8 +783,8 @@ function renderPostsTable(){
     <td>${escapeHtml(p.nhanSu||'—')}</td>
     <td class="num">${fmtN(p.traffic)}</td>
     <td class="num">${fmtN(p.leads)}</td>
-    <td class="num">${p.rank!=null?p.rank:'—'}</td>
-    <td>${p.tags.length? p.tags.map(t=>`<span class="alert-tag ${t==='Tăng hạng mạnh'?'good':'bad'}">${t}</span>`).join(' ') : '<span class="alert-tag good">Bình thường</span>'}</td>
+    <td class="num" title="${p.rankSource?('Nguồn hạng: '+escapeHtml(p.rankSource)):''}">${p.rank!=null?p.rank:(p.rankLabel?escapeHtml(p.rankLabel):'—')}</td>
+    <td>${p.tags.length? p.tags.map(t=>`<span class="alert-tag ${(t==='Tăng hạng mạnh'||t==='Vào top 100')?'good':'bad'}">${escapeHtml(t)}</span>`).join(' ') : '<span class="alert-tag good">Bình thường</span>'}</td>
   </tr>`).join('');
   return `<table class="seo-posts-table"><thead><tr>
     <th>Bài viết</th><th>Nhóm</th><th>Loại</th><th>Người viết</th><th>Quản lý</th><th>Traffic</th><th>Leads</th><th>Hạng</th><th>Cảnh báo</th>
